@@ -65,7 +65,7 @@ ggplot2 = WeakPackage(ggplot2._env,
                       symbol_r2python=ggplot2._symbol_r2python,
                       symbol_resolve=ggplot2._symbol_resolve)
 
-TARGET_VERSION = '3.5.'
+TARGET_VERSION = '4.0'
 if ggplot2.__version__ is None:
     warnings.warn(
         'This was designed against ggplot2 versions starting '
@@ -156,21 +156,8 @@ class GGPlot(_GGPlot_transition4):
     # TODO: print.ggplot no longer exists with ggplot2-4.0.0.
     # Code handling earlier ggplot2 version should be deleted
     # when support moves to ggplot2>=4.0.0.
-    _rprint = (base._env['print'] if ggplot2.__version__ > '4.'
-               else ggplot2._env['print.ggplot'])
-    _add = (ggplot2._env['+']
-            if (
-                    ggplot2.__version__ > '4.'
-                    and
-                    tuple(
-                        robjects.vectors.StrVector(
-                            robjects.r(
-                                'as.character(R.Version()[c("major", "minor")])'
-                            )
-                        )
-                    ) >= ('4', '5')
-            )
-            else ggplot2._env['%+%'])
+    _rprint = base._env['print']
+    _add = ggplot2._env['add_gg']
 
     @classmethod
     def new(cls, data, mapping=_AES_RLANG, **kwargs):
