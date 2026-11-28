@@ -324,6 +324,14 @@ def _NAMED(robj: FFI.CData) -> int:
     return robj.sxpinfo.named
 
 
+def _MAYBE_REFERENCED(robj: FFI.CData) -> int:
+    return not openrlib.rlib.NO_REFERENCES(robj)
+
+
+def _NOT_SHARED(robj: FFI.CData) -> int:
+    return not openrlib.rlib.MAYBE_SHARED(robj)
+
+
 def _string_getitem(cdata: FFI.CData, i: int) -> str | None:
     with openrlib.lock:
         elt = openrlib.rlib.STRING_ELT(cdata, i)

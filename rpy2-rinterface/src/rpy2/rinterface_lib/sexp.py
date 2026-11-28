@@ -6,6 +6,8 @@ from collections import OrderedDict
 import enum
 import itertools
 import typing
+import warnings
+
 from rpy2.rinterface_lib import embedded
 from rpy2.rinterface_lib import memorymanagement
 from rpy2.rinterface_lib import openrlib
@@ -169,7 +171,19 @@ class Sexp(SupportsSEXP):
         return RTYPES(_rinterface._TYPEOF(self.__sexp__._cdata))
 
     @property
+    def maybe_referenced(self) -> bool:
+        return _rinterface._MAYBE_REFERENCED(self.__sexp__._cdata)
+
+    @property
+    def maybe_shared(self) -> bool:
+        return bool(openrlib.rlib.MAYBE_SHARED(self.__sexp__._cdata))
+
+    @property
     def named(self) -> int:
+        warnings.warn(
+            'Property `named` is deprecated. '
+            'Use maybe_referenced and maybe_shared.'
+        )
         return _rinterface._NAMED(self.__sexp__._cdata)
 
     @conversion._cdata_res_to_rinterface
@@ -694,6 +708,19 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
             self,
             i: int | slice
     ) -> Sexp | VT | typing.Any:
+        """Get an item or subset of elements from an R `list` or `vector`.
+
+        Implementation of an individual item is extracted from the R object
+        is the concrete class-specific method `_R_VECTOR_ELT` for that
+        class.
+
+        :param:`i`: An index to subject the R objects. This can be either
+        an integer or a :class:`slice`.
+
+        :returns: Typically, an R scalar object, or a subject of an R
+        `list` or `vector`.
+        """
+
         cdata = self.__sexp__._cdata
         if isinstance(i, int):
             try:
