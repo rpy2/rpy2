@@ -38,6 +38,7 @@ dynamic = ["version"]
 version = { attr = "rpy2.robjects.version.__version__" }
 
 [project.optional-dependencies]
+arrow = ['rpy2-arrow']
 doc = ['ipykernel',
        'jupytext',
        'multipledispatch',

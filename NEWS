@@ -1,6 +1,13 @@
 Release 3.7.0
 =============
 
+New features
+------------
+
+- Build/install target `arrow` to add :mod:`rpy2-arrow`.
+  `pip install 'rpy2[arrow]'` or `pip install 'rpy2-robjects[arrow]'.
+
+
 Changes
 -------
 
