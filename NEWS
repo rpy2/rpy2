@@ -10,6 +10,12 @@ Changes
 - The optional dependency on pandas now requires pandas >= 2.0 (and tests
   with latest `pandas` release).
 
+Bugs fixed
+----------
+
+- R's `gpplot2` no longer has a function `+`. `ggplot2::add_gg` is now
+  mapped to Python's `__add__`.
+
 
 Release 3.6.9
 =============
