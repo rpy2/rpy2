@@ -103,7 +103,7 @@ class Sexp(SupportsSEXP):
                 'rpy2.rinterface._rinterface.SexpCapsule')
 
     def __repr__(self) -> str:
-        return super().__repr__() + (' [%s]' % self.typeof)
+        return f'{super().__repr__()}[{self.typeof}]'
 
     @property
     def __sexp__(self) -> (
@@ -125,8 +125,9 @@ class Sexp(SupportsSEXP):
     ) -> None:
         assert isinstance(value, _rinterface.SexpCapsule)
         if value.typeof != self.__sexp__.typeof:
-            raise ValueError('New capsule type mismatch: %s' %
-                             RTYPES(value.typeof))
+            raise ValueError(
+                f'New capsule type mismatch: {RTYPES(value.typeof)}'
+            )
         self._sexpobject = value
 
     @property
@@ -416,7 +417,7 @@ class SexpEnvironment(Sexp):
                             res = None
                     rho = rho.enclos
                 if res is None:
-                    raise KeyError("'%s' not found" % key)
+                    raise KeyError(f"'{key}' not found")
             else:
                 try:
                     res = _rinterface.getvar(
@@ -427,7 +428,7 @@ class SexpEnvironment(Sexp):
                 except KeyError:
                     # R's R_getVar() triggers an R error when the key cannot
                     # be found.
-                    raise KeyError("'%s' not found" % key)
+                    raise KeyError(f"'{key}' not found")
         return res
 
     @_cdata_res_to_rinterface
@@ -452,7 +453,7 @@ class SexpEnvironment(Sexp):
                 )
             except KeyError:
                 # TODO: move check of R_UnboundValue to _rinterface
-                raise KeyError("'%s' not found" % key)
+                raise KeyError(f"'{key}' not found")
         return res
 
     def __setitem__(self, key: str, value) -> None:
@@ -494,7 +495,7 @@ class SexpEnvironment(Sexp):
         # Testing that key is a non-empty string is implicitly
         # performed when checking that the key is in the environment.
         if key not in self:
-            raise KeyError("'%s' not found" % key)
+            raise KeyError(f"'{key}' not found")
 
         if self.__sexp__ == baseenv.__sexp__:
             raise ValueError('Values from the R base environment '
@@ -642,18 +643,13 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
 
     @classmethod
     def _raise_incompatible_C_size(cls, mview):
+        r_size_pl = 's' if cls._R_SIZEOF_ELT > 1 else ''
         msg = (
             'Incompatible C type sizes. '
-            'The R array type is "{r_type}" with {r_size} byte{r_size_pl} '
-            'per item '
-            'while the Python array type is "{py_type}" with {py_size} '
-            'byte{py_size_pl} per item.'
-            .format(r_type=cls._R_TYPE,
-                    r_size=cls._R_SIZEOF_ELT,
-                    r_size_pl='s' if cls._R_SIZEOF_ELT > 1 else '',
-                    py_type=mview.format,
-                    py_size=mview.itemsize,
-                    py_size_pl='s' if mview.itemsize > 1 else '')
+            f'The R array type is "{cls._R_TYPE}" with {cls._R_SIZEOF_ELT} '
+            f'byte{r_size_pl} per item '
+            f'while the Python array type is "{mview.format}" with {mview.itemsize} '
+            f'byte{py_size_pl} per item.'
         )
         raise ValueError(msg)
 
@@ -706,9 +702,8 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
                 res = cls.from_iterable(obj)
             except ValueError:
                 msg = ('The class methods from_memoryview() and '
-                       'from_iterable() both failed to make a {} '
-                       'from an object of class {}'
-                       .format(cls, type(obj)))
+                       f'from_iterable() both failed to make a {cls} '
+                       f'from an object of class {type(obj)}')
                 raise ValueError(msg)
         return res
 
@@ -755,7 +750,8 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
                 openrlib.lock.release()
         else:
             raise TypeError(
-                'Indices must be integers or slices, not %s' % type(i))
+                f'Indices must be integers or slices, not {type(i)}')
+            )
         return res
 
     def __setitem__(self, i: int | slice, value) -> None:
@@ -783,7 +779,8 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
                     openrlib.lock.release()
         else:
             raise TypeError(
-                'Indices must be integers or slices, not %s' % type(i))
+                f'Indices must be integers or slices, not {type(i)}'
+            )
 
     def __len__(self) -> int:
         try:
@@ -800,7 +797,7 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
         for i, e in enumerate(self):
             if e == item:
                 return i
-        raise ValueError("'%s' is not in R vector" % item)
+        raise ValueError(f"'{item}' is not in R vector")
 
 
 class SexpVectorCCompatibleAbstract(
@@ -815,18 +812,13 @@ class SexpVectorCCompatibleAbstract(
 
     @classmethod
     def _raise_incompatible_C_size(cls, mview):
+        r_size_pl = 's' if cls._R_SIZEOF_ELT > 1 else ''
         msg = (
             'Incompatible C type sizes. '
-            'The R array type is "{r_type}" with {r_size} byte{r_size_pl} '
-            'per item '
-            'while the Python array type is "{py_type}" with {py_size} '
-            'byte{py_size_pl} per item.'
-            .format(r_type=cls._R_TYPE,
-                    r_size=cls._R_SIZEOF_ELT,
-                    r_size_pl='s' if cls._R_SIZEOF_ELT > 1 else '',
-                    py_type=mview.format,
-                    py_size=mview.itemsize,
-                    py_size_pl='s' if mview.itemsize > 1 else '')
+            f'The R array type is "{cls._R_TYPE}" with {cls._R_SIZEOF_ELT} '
+            f'byte{r_size_pl} per item '
+            f'while the Python array type is "{mview.format}" with {mview.itemsize} '
+            f'byte{py_size_pl} per item.'
         )
         raise ValueError(msg)
 
@@ -898,8 +890,9 @@ class StrSexpVector(SexpVector):
                  for i_c in range(*i.indices(len(self)))]
             )
         else:
-            raise TypeError('Indices must be integers or slices,'
-                            ' not %s' % type(i))
+            raise TypeError(
+                f'Indices must be integers or slices, not {type(i)}'
+            )
         return res
 
     def __setitem__(
@@ -958,8 +951,9 @@ class StrSexpVector(SexpVector):
                 finally:
                     openrlib.lock.release()
         else:
-            raise TypeError('Indices must be integers or slices, '
-                            'not %s' % type(i))
+            raise TypeError(
+                f'Indices must be integers or slices, not {type(i)}'
+            )
 
     def get_charsxp(self, i: int) -> CharSexp:
         """Get the R CharSexp objects for the index i."""
