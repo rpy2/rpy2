@@ -233,20 +233,21 @@ def test__sexp__set():
 @pytest.mark.xfail(reason='WIP')
 def test_deepcopy():
     sexp = rinterface.IntSexpVector([1, 2, 3])
-    assert sexp.named == 0
+    assert all(_ == 0 for _ in (sexp.maybe_referenced, sexp.maybe_shared))
     rinterface.baseenv.find("identity")(sexp)
-    assert sexp.named >= 2
+    assert all(_ >= 2 for _ in (sexp.maybe_referenced, sexp.maybe_shared))
     sexp2 = sexp.__deepcopy__()
     assert sexp.typeof == sexp2.typeof
     assert list(sexp) == list(sexp2)
     assert not sexp.rsame(sexp2)
-    assert sexp2.named == 0
+    assert all(_ == 0 for _ in (sexp2.maybe_referenced, sexp2.maybe_shared))
     # should be the same as above, but just in case:
     sexp3 = copy.deepcopy(sexp)
     assert sexp.typeof == sexp3.typeof
     assert list(sexp) == list(sexp3)
     assert not sexp.rsame(sexp3)
-    assert sexp3.named == 0
+    assert all(_ == 0 for _ in (sexp2.maybe_referenced, sexp2.maybe_shared))
+    assert all(_ == 0 for _ in (sexp3.maybe_referenced, sexp3.maybe_shared))
 
 
 def test_rid():

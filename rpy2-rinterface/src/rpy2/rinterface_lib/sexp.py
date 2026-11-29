@@ -251,24 +251,18 @@ class Sexp(SupportsSEXP):
     def names(self, value) -> None:
         if not isinstance(value, StrSexpVector):
             raise ValueError('The new names should be a StrSexpVector.')
-        try:
-            openrlib.lock.acquire()
+        with openrlib.lock:
             openrlib.rlib.Rf_namesgets(
                 self.__sexp__._cdata, value.__sexp__._cdata)
-        finally:
-            openrlib.lock.release()
 
     @property
     @conversion._cdata_res_to_rinterface
     def names_from_c_attribute(self) -> 'Sexp':
-        try:
-            openrlib.lock.acquire()
+        with openrlib.lock:
             return openrlib.rlib.Rf_getAttrib(
                 self.__sexp__._cdata,
                 openrlib.rlib.R_NameSymbol
             )
-        finally:
-            openrlib.lock.release()
 
 
 class NULLType(Sexp, metaclass=SingletonABC):
@@ -334,13 +328,10 @@ class CharSexp(Sexp):
 
     @property
     def encoding(self) -> CETYPE:
-        try:
-            openrlib.lock.acquire()
+        with openrlib.lock:
             return CETYPE(
                 openrlib.rlib.Rf_getCharCE(self.__sexp__._cdata)
             )
-        finally:
-            openrlib.lock.release()
 
     def nchar(self, what: NCHAR_TYPE = NCHAR_TYPE.Bytes) -> int:
         raise RuntimeError(
@@ -649,7 +640,7 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
             f'The R array type is "{cls._R_TYPE}" with {cls._R_SIZEOF_ELT} '
             f'byte{r_size_pl} per item '
             f'while the Python array type is "{mview.format}" with {mview.itemsize} '
-            f'byte{py_size_pl} per item.'
+            f'byte{r_size_pl} per item.'
         )
         raise ValueError(msg)
 
@@ -726,18 +717,14 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
 
         cdata = self.__sexp__._cdata
         if isinstance(i, int):
-            try:
-                openrlib.lock.acquire()
+            with openrlib.lock:
                 i_c = _rinterface._python_index_to_c(cdata, i)
                 res = conversion._cdata_to_rinterface(
                     self._R_VECTOR_ELT(cdata, i_c)
                 )
-            finally:
-                openrlib.lock.release()
         elif isinstance(i, slice):
             n_items = len(self)
-            try:
-                openrlib.lock.acquire()
+            with openrlib.lock:
                 res = self.from_iterable(
                     [
                         self._R_VECTOR_ELT(
@@ -746,11 +733,9 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
                     ],
                     cast_value=lambda x: x
                 )
-            finally:
-                openrlib.lock.release()
         else:
             raise TypeError(
-                f'Indices must be integers or slices, not {type(i)}')
+                f'Indices must be integers or slices, not {type(i)}'
             )
         return res
 
@@ -762,32 +747,24 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
                 val_cdata = value.__sexp__._cdata
             else:
                 val_cdata = conversion._python_to_cdata(value)
-            try:
-                openrlib.lock.acquire()
+            with openrlib.lock:
                 self._R_SET_VECTOR_ELT(cdata, i_c,
                                        val_cdata)
-            finally:
-                openrlib.lock.release()
         elif isinstance(i, slice):
             n_items = len(self)
             for i_c, v in zip(range(*i.indices(n_items)), value):
-                try:
-                    openrlib.lock.acquire()
+                with openrlib.lock:
                     self._R_SET_VECTOR_ELT(cdata, i_c,
                                            v.__sexp__._cdata)
-                finally:
-                    openrlib.lock.release()
         else:
             raise TypeError(
                 f'Indices must be integers or slices, not {type(i)}'
             )
 
+
     def __len__(self) -> int:
-        try:
-            openrlib.lock.acquire()
+        with openrlib.lock:
             return openrlib.rlib.Rf_xlength(self.__sexp__._cdata)
-        finally:
-            openrlib.lock.release()
 
     def __iter__(self) -> typing.Iterator[Sexp | VT | typing.Any]:
         for i in range(len(self)):
@@ -818,7 +795,7 @@ class SexpVectorCCompatibleAbstract(
             f'The R array type is "{cls._R_TYPE}" with {cls._R_SIZEOF_ELT} '
             f'byte{r_size_pl} per item '
             f'while the Python array type is "{mview.format}" with {mview.itemsize} '
-            f'byte{py_size_pl} per item.'
+            f'byte{r_size_pl} per item.'
         )
         raise ValueError(msg)
 
@@ -912,14 +889,11 @@ class StrSexpVector(SexpVector):
                 if not isinstance(value, str):
                     value = str(value)
                 val_cdata = _as_charsxp_cdata(value)
-            try:
-                openrlib.lock.acquire()
+            with openrlib.lock:
                 self._R_SET_VECTOR_ELT(
                     cdata, i_c,
                     val_cdata
                 )
-            finally:
-                openrlib.lock.release()
         elif isinstance(i, slice):
             value_slice: typing.Iterable
             if (
@@ -942,14 +916,11 @@ class StrSexpVector(SexpVector):
                     else:
                         v = str(_)
                     v_cdata = _as_charsxp_cdata(v)
-                try:
-                    openrlib.lock.acquire()
+                with openrlib.lock:
                     self._R_SET_VECTOR_ELT(
                         cdata, i_c,
                         v_cdata
                     )
-                finally:
-                    openrlib.lock.release()
         else:
             raise TypeError(
                 f'Indices must be integers or slices, not {type(i)}'
@@ -958,15 +929,12 @@ class StrSexpVector(SexpVector):
     def get_charsxp(self, i: int) -> CharSexp:
         """Get the R CharSexp objects for the index i."""
         i_c = _rinterface._python_index_to_c(self.__sexp__._cdata, i)
-        try:
-            openrlib.lock.acquire()
+        with openrlib.lock:
             return CharSexp(
                 _rinterface.SexpCapsule(
                     openrlib.rlib.STRING_ELT(self.__sexp__._cdata, i_c)
                 )
             )
-        finally:
-            openrlib.lock.release()
 
 
 class RVersion(metaclass=Singleton):
@@ -1091,13 +1059,10 @@ def rclass_set(
     else:
         raise TypeError('Value should a str or '
                         'a rpy2.rinterface.sexp.StrSexpVector.')
-    try:
-        openrlib.lock.acquire()
+    with openrlib.lock:
         openrlib.rlib.Rf_setAttrib(scaps._cdata,
                                    openrlib.rlib.R_ClassSymbol,
                                    value_r.__sexp__._cdata)
-    finally:
-        openrlib.lock.release()
 
 
 def unserialize(state):
