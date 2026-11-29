@@ -49,6 +49,12 @@ Changes
   :attr:`rpy2.rinterface_lib.Sexp.maybe_shared` and
   :attr:`rpy2.rinterface_lib.Sexp.maybe_referenced` instead.
 
+Bugs fixed
+----------
+
+- R's `gpplot2` no longer has a function `+`. `ggplot2::add_gg` is now
+  mapped to Python's `__add__`.
+
 
 Release 3.6.9
 =============
