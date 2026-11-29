@@ -35,6 +35,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+arrow = ['rpy2-robjects[arrow]']
 doc = ['pygraphviz',
        'sphinx']
 test_minimal = ["pytest>=8", "coverage", "pytest-cov"]
