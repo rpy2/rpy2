@@ -36,6 +36,10 @@ New features
   `SEXP R_MakeExternalPtrFn(DL_FUNC p, SEXP tag, SEXP prot)`,
   `DL_FUNC R_ExternalPtrAddrFn(SEXP s)`.
 
+- Build/install target `arrow` to add :mod:`rpy2-arrow`.
+  `pip install 'rpy2[arrow]'` or `pip install 'rpy2-robjects[arrow]'.
+
+
 Changes
 -------
 
