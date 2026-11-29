@@ -153,7 +153,10 @@ class Sexp(SupportsSEXP):
 
     @property
     def rclass(self) -> 'StrSexpVector':
-        """Get or set the R "class" attribute for the object."""
+        """Get or set the R "class" attribute for the object.
+
+        In R, this is a vector (1D array) of class names indicating
+        the class lineage. There is no multiple inheritance."""
         return rclass_get(self.__sexp__)
 
     @rclass.setter
@@ -163,19 +166,24 @@ class Sexp(SupportsSEXP):
 
     @property
     def rid(self) -> int:
-        """ID of the underlying R object (memory address)."""
+        """ID of the underlying R object (memory address).
+
+        This is somewhat equivalent to Python's :func:`id`."""
         return _rinterface.get_rid(self.__sexp__._cdata)
 
     @property
     def typeof(self) -> RTYPES:
+        """Wrapper for `TYPEOF()` in R's C API."""
         return RTYPES(_rinterface._TYPEOF(self.__sexp__._cdata))
 
     @property
     def maybe_referenced(self) -> bool:
-        return _rinterface._MAYBE_REFERENCED(self.__sexp__._cdata)
+        """Wrapper for `MAYBE_REFERENCED()` in R's C API."""
+        return bool(_rinterface._MAYBE_REFERENCED(self.__sexp__._cdata))
 
     @property
     def maybe_shared(self) -> bool:
+        """Wrapper for `MAYBE_SHARED()` in R's C API."""
         return bool(openrlib.rlib.MAYBE_SHARED(self.__sexp__._cdata))
 
     @property
