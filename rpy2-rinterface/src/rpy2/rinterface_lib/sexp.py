@@ -900,7 +900,7 @@ class StrSexpVector(SexpVector):
                 )
         elif isinstance(i, slice):
             value_slice: typing.Iterable
-            if isinstace(value, typing.Sized):
+            if isinstance(value, typing.Sized):
                 if len(value) == 1:
                     value_slice = itertools.cycle(value)
                 else:
