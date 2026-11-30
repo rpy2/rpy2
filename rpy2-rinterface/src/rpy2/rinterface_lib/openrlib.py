@@ -84,6 +84,14 @@ lock = threading.Lock()
 rlock = threading.RLock()
 
 
+def rlocked(function):
+    """Decorator for coarse locking of access to the R API."""
+    def wrap(*args, **kwargs):
+        with rlock:
+            return function(*args, **kwargs)
+    return wrap
+
+
 def _dlopen_rlib(r_home: typing.Optional[str]):
     """Open R's shared C library.
 

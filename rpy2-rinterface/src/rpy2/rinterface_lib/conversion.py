@@ -30,13 +30,14 @@ _PY_RPY2_MAP: Dict[Type, Callable] = {}
 
 
 def _cdata_to_rinterface(cdata):
-    scaps = _rinterface.SexpCapsule(cdata)
-    t = cdata.sxpinfo.type
-    if t in _R_RPY2_MAP:
-        cls = _R_RPY2_MAP[t]
-    else:
-        cls = _R_RPY2_DEFAULT_MAP
-    return cls(scaps)
+    with openrlib.rlock:
+        scaps = _rinterface.SexpCapsule(cdata)
+        t = cdata.sxpinfo.type
+        if t in _R_RPY2_MAP:
+            cls = _R_RPY2_MAP[t]
+        else:
+            cls = _R_RPY2_DEFAULT_MAP
+        return cls(scaps)
 
 
 def _cdata_res_to_rinterface(function):

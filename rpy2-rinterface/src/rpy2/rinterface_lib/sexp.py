@@ -138,6 +138,7 @@ class Sexp(SupportsSEXP):
             _rinterface.get_rid(self.__sexp__._cdata)
         ]
 
+    @openrlib.rlocked
     def __getstate__(self) -> bytes:
         with memorymanagement.rmemory() as rmemory:
             ser = rmemory.protect(
@@ -211,6 +212,7 @@ class Sexp(SupportsSEXP):
             res = openrlib.rlib.R_do_slot(self.__sexp__._cdata, name_r)
         return res
 
+    @openrlib.rlocked
     def do_slot_assign(self, name: str, value) -> None:
         _rinterface._assert_valid_slotname(name)
         with memorymanagement.rmemory() as rmemory:
@@ -235,6 +237,7 @@ class Sexp(SupportsSEXP):
         return res
 
     # TODO: deprecate this (and implement __eq__) ?
+    @openrlib.rlocked
     def rsame(self, sexp) -> bool:
         if isinstance(sexp, Sexp):
             return self.__sexp__._cdata == sexp.__sexp__._cdata
@@ -609,6 +612,7 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
         pass
 
     @classmethod
+    @openrlib.rlocked
     @_cdata_res_to_rinterface
     def from_iterable(cls, iterable,
                       populate_func=None,
@@ -652,6 +656,7 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
         return False
 
     @classmethod
+    @openrlib.rlocked
     @_cdata_res_to_rinterface
     def from_memoryview(cls, mview: memoryview) -> VT:
         """Create an R vector/array from a memoryview.
@@ -698,6 +703,7 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
                 raise ValueError(msg)
         return res
 
+    @openrlib.rlocked
     def __getitem__(
             self,
             i: int | slice
@@ -717,28 +723,27 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
 
         cdata = self.__sexp__._cdata
         if isinstance(i, int):
-            with openrlib.lock:
-                i_c = _rinterface._python_index_to_c(cdata, i)
-                res = conversion._cdata_to_rinterface(
-                    self._R_VECTOR_ELT(cdata, i_c)
-                )
+            i_c = _rinterface._python_index_to_c(cdata, i)
+            res = conversion._cdata_to_rinterface(
+                self._R_VECTOR_ELT(cdata, i_c)
+            )
         elif isinstance(i, slice):
             n_items = len(self)
-            with openrlib.lock:
-                res = self.from_iterable(
-                    [
-                        self._R_VECTOR_ELT(
-                            cdata, i_c,
-                        ) for i_c in range(*i.indices(n_items))
-                    ],
-                    cast_value=lambda x: x
-                )
+            res = self.from_iterable(
+                [
+                    self._R_VECTOR_ELT(
+                        cdata, i_c,
+                    ) for i_c in range(*i.indices(n_items))
+                ],
+                cast_value=lambda x: x
+            )
         else:
             raise TypeError(
                 f'Indices must be integers or slices, not {type(i)}'
             )
         return res
 
+    @openrlib.rlocked
     def __setitem__(self, i: int | slice, value) -> None:
         cdata = self.__sexp__._cdata
         if isinstance(i, int):
@@ -747,15 +752,13 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
                 val_cdata = value.__sexp__._cdata
             else:
                 val_cdata = conversion._python_to_cdata(value)
-            with openrlib.lock:
-                self._R_SET_VECTOR_ELT(cdata, i_c,
-                                       val_cdata)
+            self._R_SET_VECTOR_ELT(cdata, i_c,
+                                   val_cdata)
         elif isinstance(i, slice):
             n_items = len(self)
             for i_c, v in zip(range(*i.indices(n_items)), value):
-                with openrlib.lock:
-                    self._R_SET_VECTOR_ELT(cdata, i_c,
-                                           v.__sexp__._cdata)
+                self._R_SET_VECTOR_ELT(cdata, i_c,
+                                       v.__sexp__._cdata)
         else:
             raise TypeError(
                 f'Indices must be integers or slices, not {type(i)}'
@@ -847,6 +850,7 @@ class StrSexpVector(SexpVector):
     _R_SET_VECTOR_ELT = staticmethod(openrlib.rlib.SET_STRING_ELT)
     _CAST_IN = staticmethod(_as_charsxp_cdata)
 
+    @openrlib.rlocked
     def __getitem__(
             self,
             i: int | slice
@@ -871,6 +875,7 @@ class StrSexpVector(SexpVector):
             )
         return res
 
+    @openrlib.rlocked
     def __setitem__(
             self,
             i: int | slice,
@@ -940,6 +945,7 @@ class RVersion(metaclass=Singleton):
 
     _version = None
 
+    @openrlib.rlocked
     def __init__(self):
         assert embedded.isinitialized()
         robj = StrSexpVector(['R.version'])
@@ -983,6 +989,7 @@ _TYPE2STR = {
 }
 
 
+@openrlib.rlocked
 def rclass_get(scaps: _rinterface.CapsuleBase) -> StrSexpVector:
     """ Get the R class name.
 
@@ -1042,6 +1049,7 @@ def rclass_get(scaps: _rinterface.CapsuleBase) -> StrSexpVector:
     return classes
 
 
+@openrlib.rlocked
 def rclass_set(
         scaps: _rinterface.CapsuleBase,
         value: StrSexpVector | str
@@ -1064,6 +1072,7 @@ def rclass_set(
                                    value_r.__sexp__._cdata)
 
 
+@openrlib.rlocked
 def unserialize(state):
     n = len(state)
     with memorymanagement.rmemory() as rmemory:
@@ -1081,6 +1090,7 @@ def unserialize(state):
 
 class NAIntegerType(int, metaclass=Singleton):
 
+    @openrlib.rlocked
     def __new__(cls, *args, **kwargs):
         embedded.assert_isready()
         return super().__new__(cls, openrlib.rlib.R_NaInt)
@@ -1097,6 +1107,7 @@ class NAIntegerType(int, metaclass=Singleton):
 
 class NACharacterType(CharSexp, metaclass=SingletonABC):
 
+    @openrlib.rlocked
     def __init__(self):
         embedded.assert_isready()
         super().__init__(
@@ -1117,6 +1128,7 @@ class NACharacterType(CharSexp, metaclass=SingletonABC):
 
 class NALogicalType(int, metaclass=Singleton):
 
+    @openrlib.rlocked
     def __new__(cls, *args, **kwargs):
         embedded.assert_isready()
         return super().__new__(cls, openrlib.rlib.R_NaInt)
@@ -1133,6 +1145,7 @@ class NALogicalType(int, metaclass=Singleton):
 
 class NARealType(float, metaclass=Singleton):
 
+    @openrlib.rlocked
     def __new__(cls, *args, **kwargs):
         embedded.assert_isready()
         return super().__new__(cls, openrlib.rlib.R_NaReal)
@@ -1149,6 +1162,7 @@ class NARealType(float, metaclass=Singleton):
 
 class NAComplexType(complex, metaclass=Singleton):
 
+    @openrlib.rlocked
     def __new__(cls, *args, **kwargs):
         embedded.assert_isready()
         return super().__new__(cls,

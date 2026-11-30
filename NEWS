@@ -39,7 +39,6 @@ New features
 - Build/install target `arrow` to add :mod:`rpy2-arrow`.
   `pip install 'rpy2[arrow]'` or `pip install 'rpy2-robjects[arrow]'.
 
-
 Changes
 -------
 
@@ -52,6 +51,12 @@ Changes
 - Attributes :attr:`rpy2.rinterface_lib.Sexp.named` is deprecated. Use attributes
   :attr:`rpy2.rinterface_lib.Sexp.maybe_shared` and
   :attr:`rpy2.rinterface_lib.Sexp.maybe_referenced` instead.
+
+- The deprecated :func:`rpy2.rinterface.get_evaluation_context`: is now removed.
+
+- :attr:`rpy2.rinterface_lib.openrlib.lock` and :attr:`rpy2.rinterface_lib.openrlib.rlock`
+  are now more systematically used to protect R from possible concurrent calls to
+  its API.
 
 Bugs fixed
 ----------
@@ -2667,7 +2672,7 @@ Release 2.3.0
 New Features
 ------------
 
-:mod:`rpy2.rinterface`:
+:mod:`rpy2.rinterface`
 
 - C-level API, allowing other C-level modules to make use of utilities
   without going through the Python level. The exact definition of
