@@ -900,16 +900,13 @@ class StrSexpVector(SexpVector):
                 )
         elif isinstance(i, slice):
             value_slice: typing.Iterable
-            if (
-                    isinstance(value, NACharacterType)
-                    or
-                    isinstance(value, str)
-            ):
-                value_slice = itertools.cycle((value, ))
-            elif len(value) == 1:
-                value_slice = itertools.cycle(value)
+            if isinstace(value, typing.Sized):
+                if len(value) == 1:
+                    value_slice = itertools.cycle(value)
+                else:
+                    value_slice = value
             else:
-                value_slice = value
+                value_slice = itertools.cycle((value, ))
             n_items = len(self)
             for i_c, _ in zip(range(*i.indices(n_items)), value_slice):
                 if _ is None:
