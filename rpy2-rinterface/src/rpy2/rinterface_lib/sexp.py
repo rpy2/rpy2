@@ -761,7 +761,6 @@ class SexpVectorAbstract(SupportsSEXP, typing.Generic[VT],
                 f'Indices must be integers or slices, not {type(i)}'
             )
 
-
     def __len__(self) -> int:
         with openrlib.lock:
             return openrlib.rlib.Rf_xlength(self.__sexp__._cdata)
