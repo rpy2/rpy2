@@ -8,7 +8,6 @@
 #endif  /* CFFI_SOURCE */
 
 typedef void (*InputHandlerProc)(void *userData);
-typedef struct _InputHandler InputHandler;
 typedef struct _InputHandler {
   
   int activity;
