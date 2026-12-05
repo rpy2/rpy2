@@ -153,6 +153,10 @@ typedef union {
 
 const char* R_CHAR(SEXP x);
 
+/* TODO: Assume no USE_RINTERNALS. */
+int (MAYBE_SHARED)(SEXP x);
+int (NO_REFERENCES)(SEXP x);
+
 /* include/R_ext/Boolean.h */
 typedef enum { FALSE = 0, TRUE } Rboolean;
 
@@ -169,7 +173,6 @@ extern void Rf_endEmbeddedR(int fatal);
 void	R_gc(void);
 
 /* include/Rinternals.h */
-void R_ClearExternalPtr(SEXP s);
 void R_dot_Last(void);
 
 /* src/include/Rinlinedfunc.h */
@@ -204,11 +207,14 @@ SEXP Rf_allocList(int n);
 SEXP Rf_allocVector(SEXPTYPE sexp_t, R_xlen_t n);
 SEXP Rf_elt(SEXP, int);
 
+/* Finalization interface */
 typedef void (*R_CFinalizer_t)(SEXP);
 void R_RegisterCFinalizer(SEXP s, R_CFinalizer_t fun);
+void R_RegisterFinalizerEx(SEXP s, SEXP fun, Rboolean onexit);
+void R_RegisterCFinalizerEx(SEXP s, R_CFinalizer_t fun, Rboolean onexit);
+void R_RunPendingFinalizers(void);
 
 typedef void* (*DL_FUNC)();
-SEXP R_MakeExternalPtr(DL_FUNC p, SEXP tag, SEXP prot);
 
 SEXP Rf_lang1(SEXP);
 SEXP Rf_lang2(SEXP, SEXP);
@@ -283,6 +289,7 @@ SEXP Rf_defineVar(SEXP sym, SEXP s, SEXP env);
 /* src/include/Rinlinedfunc.h */
 SEXP Rf_protect(SEXP s);
 void Rf_unprotect(int n);
+void Rf_unprotect_ptr(SEXP s);
 
 void R_PreserveObject(SEXP s);
 void R_ReleaseObject(SEXP s);
@@ -306,6 +313,7 @@ extern SEXP R_MissingArg;
 
 Rboolean (Rf_isNull)(SEXP s);
 Rboolean (Rf_isList)(SEXP s);
+Rboolean Rf_isS4(SEXP s);
 
 SEXP Rf_install(const char *);
 SEXP Rf_installChar(SEXP x);
@@ -322,8 +330,12 @@ typedef enum {
 } cetype_t;
 
 cetype_t Rf_getCharCE(SEXP);
+Rboolean Rf_charIsASCII(SEXP);
+Rboolean Rf_charIsUTF8(SEXP);
+Rboolean Rf_charIsLatin1(SEXP);
 SEXP Rf_mkCharCE(const char *, cetype_t);
 SEXP Rf_mkCharLenCE(const char *, int n, cetype_t encoding);
+const char *Rf_reEnc(const char *x, cetype_t ce_in, cetype_t ce_out, int subst);
 
 const char * Rf_translateChar(SEXP);
 const char * Rf_translateCharUTF8(SEXP);
@@ -338,6 +350,9 @@ SEXP (PRINTNAME)(SEXP x);
 
 /* Added in R-4.5.0 */
 SEXP R_ParentEnv(SEXP env);
+SEXP R_mkClosure(SEXP formals, SEXP body, SEXP env);
+SEXP R_ClosureFormals(SEXP env);
+SEXP R_ClosureBody(SEXP env);
 SEXP R_ClosureEnv(SEXP env);
 
 /* include/Rdefines.h */
@@ -523,4 +538,15 @@ int R_registerRoutines(DllInfo *info,
 
 DllInfo *R_getEmbeddingDllInfo(void);
 
+/* External pointer interface */
+SEXP R_MakeExternalPtr(void *p, SEXP tag, SEXP prot);
 void *R_ExternalPtrAddr(SEXP s);
+SEXP R_ExternalPtrTag(SEXP s);
+SEXP R_ExternalPtrProtected(SEXP s);
+void R_ClearExternalPtr(SEXP s);
+void R_SetExternalPtrAddr(SEXP s, void *p);
+void R_SetExternalPtrTag(SEXP s, SEXP tag);
+void R_SetExternalPtrProtected(SEXP s, SEXP p);
+/* Added in R 3.4.0 */
+SEXP R_MakeExternalPtrFn(DL_FUNC p, SEXP tag, SEXP prot);
+DL_FUNC R_ExternalPtrAddrFn(SEXP s);

@@ -324,6 +324,14 @@ def _NAMED(robj: FFI.CData) -> int:
     return robj.sxpinfo.named
 
 
+def _MAYBE_REFERENCED(robj: FFI.CData) -> int:
+    return not openrlib.rlib.NO_REFERENCES(robj)
+
+
+def _NOT_SHARED(robj: FFI.CData) -> int:
+    return not openrlib.rlib.MAYBE_SHARED(robj)
+
+
 def _string_getitem(cdata: FFI.CData, i: int) -> str | None:
     with openrlib.lock:
         elt = openrlib.rlib.STRING_ELT(cdata, i)
@@ -401,7 +409,8 @@ def _python_index_to_c(cdata: FFI.CData, i: int) -> int:
 
     Raises an exception IndexError if out of bounds."""
 
-    size = openrlib.rlib.Rf_xlength(cdata)
+    with openrlib.lock:
+        size = openrlib.rlib.Rf_xlength(cdata)
     if i < 0:
         # x = [0,1,2,3]
         # x[-3] = x[size + (-3)] = x[4 - 3] = x[1] = 1
@@ -420,6 +429,7 @@ def _assert_valid_slotname(name: str) -> None:
         raise ValueError('The name cannot be an empty string')
 
 
+@openrlib.rlocked
 def _list_attrs(cdata: FFI.CData) -> FFI.CData:
     rlib = openrlib.rlib
     attrs = rlib.ATTRIB(cdata)
@@ -456,6 +466,7 @@ def _list_attrs(cdata: FFI.CData) -> FFI.CData:
     return names
 
 
+@openrlib.rlocked
 def _remove(name: FFI.CData, env: FFI.CData, inherits) -> FFI.CData:
     rlib = openrlib.rlib
     with memorymanagement.rmemory() as rmemory:
@@ -473,6 +484,7 @@ def _remove(name: FFI.CData, env: FFI.CData, inherits) -> FFI.CData:
     return res
 
 
+@openrlib.rlocked
 def _geterrmessage() -> str | None:
     rlib = openrlib.rlib
     # TODO: use isString and installTrChar
@@ -497,6 +509,7 @@ def _geterrmessage() -> str | None:
     return res
 
 
+@openrlib.rlocked
 def serialize(cdata: FFI.CData, cdata_env: FFI.CData) -> FFI.CData:
     """Serialize an R object to an R string.
 
@@ -523,6 +536,7 @@ def serialize(cdata: FFI.CData, cdata_env: FFI.CData) -> FFI.CData:
         return res
 
 
+@openrlib.rlocked
 def unserialize(cdata: FFI.CData, cdata_env: FFI.CData) -> FFI.CData:
     """Unserialize an R string to an R object.
 
@@ -677,6 +691,7 @@ def _evaluate_in_r(rargs: FFI.CData) -> FFI.CData:
         return rlib.R_NilValue
 
 
+@openrlib.rlocked
 def _register_external_symbols() -> None:
     python_cchar = ffi.new('char []', b'.Python')
     ffi_proxy = openrlib.ffi_proxy
@@ -727,6 +742,7 @@ class RParsingError(Exception):
         self.status = status
 
 
+@openrlib.rlocked
 @ffi_proxy.callback(ffi_proxy._parsevector_wrap_def,
                     openrlib._rinterface_cffi)
 def _parsevector_wrap(data: FFI.CData):
@@ -764,23 +780,20 @@ def _parse(cdata: FFI.CData, num, rmemory) -> FFI.CData:
     status = ffi.new('ParseStatus *')
     data = ffi.new_handle((cdata, num, status))
     hdata = ffi.NULL
-    try:
-        openrlib.lock.acquire()
+    with openrlib.rlock:
         res = rmemory.protect(
             openrlib.rlib.R_tryCatchError(
                 _parsevector_wrap, data,
                 _handler_wrap, hdata
             )
         )
-    finally:
-        openrlib.lock.release()
-    # TODO: design better handling of possible status:
-    # PARSE_NULL,
-    # PARSE_OK,
-    # PARSE_INCOMPLETE,
-    # PARSE_ERROR,
-    # PARSE_EOF
-    if status[0] != openrlib.rlib.PARSE_OK:
-        raise RParsingError('Parsing status not OK',
-                            status=PARSING_STATUS(status[0]))
-    return res
+        # TODO: design better handling of possible status:
+        # PARSE_NULL,
+        # PARSE_OK,
+        # PARSE_INCOMPLETE,
+        # PARSE_ERROR,
+        # PARSE_EOF
+        if status[0] != openrlib.rlib.PARSE_OK:
+            raise RParsingError('Parsing status not OK',
+                                status=PARSING_STATUS(status[0]))
+        return res

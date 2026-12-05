@@ -71,14 +71,6 @@ _ENVVAR_ACTION_MAP = collections.defaultdict(
 )
 
 
-def get_evaluation_context() -> SexpEnvironment:
-    """Get the frame (environment) in which R code is currently evaluated."""
-    warnings.warn('This function is deprecated. '
-                  'Use evaluation_context directly.',
-                  DeprecationWarning, stacklevel=2)
-    return evaluation_context.get()
-
-
 @contextlib.contextmanager
 def local_context(
         env: SexpEnvironment | None = None,
@@ -96,22 +88,21 @@ def local_context(
     Yield the environment (passed to env, or created).
     """
 
-    parent_frame = evaluation_context.get()
-    if env is None:
-        env = baseenv['new.env'](
-            baseenv['parent.frame']()
-            if parent_frame is None
-            else parent_frame)
-    try:
+    with contextlib.ExitStack() as stack:
         if use_rlock:
-            with openrlib.rlock:
-                token = evaluation_context.set(env)
-                yield env
-        else:
+            stack.enter_context(openrlib.rlock)
+
+        parent_frame = evaluation_context.get()
+        if env is None:
+            env = baseenv['new.env'](
+                baseenv['parent.frame']()
+                if parent_frame is None
+                else parent_frame)
+        try:
             token = evaluation_context.set(env)
             yield env
-    finally:
-        evaluation_context.reset(token)
+        finally:
+            evaluation_context.reset(token)
 
 
 @_cdata_res_to_rinterface
@@ -165,6 +156,7 @@ def evalr_expr(
     return res
 
 
+@openrlib.rlocked
 def evalr_expr_with_visible(
         expr: ExprSexpVector,
         envir: (
@@ -260,6 +252,7 @@ def vector_memoryview(
 ) -> memoryview[float]: ...
 
 
+@openrlib.rlocked
 def vector_memoryview(
         obj: sexp.SexpVector,
         sizeof_str: str,
@@ -303,6 +296,7 @@ def vector_memoryview(
 class SexpSymbol(sexp.Sexp):
     """An unevaluated R symbol."""
 
+    @openrlib.rlocked
     def __init__(
             self,
             obj: (Sexp |
@@ -325,6 +319,7 @@ class SexpSymbol(sexp.Sexp):
                 'with that is an instance of rpy2.rinterface.sexp.Sexp '
                 'or an instance of rpy2.rinterface._rinterface.SexpCapsule')
 
+    @openrlib.rlocked
     def __str__(self) -> str:
         return conversion._cchar_to_str(
             openrlib.rlib.Rf_translateCharUTF8(
@@ -343,6 +338,7 @@ class _MissingArgType(SexpSymbol, metaclass=sexp.SingletonABC):
     can take a default value when named, otherwise they will
     take a special value that indicates that they are missing."""
 
+    @openrlib.rlocked
     def __init__(self):
         if embedded.isready():
             tmp = sexp.Sexp(
@@ -380,6 +376,7 @@ MissingArg = _MissingArgType()
 class SexpPromise(Sexp):
 
     @_cdata_res_to_rinterface
+    @openrlib.rlocked
     def eval(self, env: SexpEnvironment | None = None) -> sexp.Sexp:
         """"Evalute the R "promise".
 
@@ -472,6 +469,7 @@ class ByteSexpVector(SexpVectorWithNumpyInterface):
     def _R_SET_VECTOR_ELT(x, i: int, val) -> None:
         openrlib.RAW(x)[i] = val
 
+    @openrlib.rlocked
     def __getitem__(
             self,
             i: int | slice
@@ -493,6 +491,7 @@ class ByteSexpVector(SexpVectorWithNumpyInterface):
                 'Indices must be integers or slices, not %s' % type(i))
         return res
 
+    @openrlib.rlocked
     def __setitem__(self, i: int | slice, value) -> None:
         cdata = self.__sexp__._cdata
         if isinstance(i, int):
@@ -528,6 +527,7 @@ class BoolSexpVector(SexpVectorWithNumpyInterface):
         else:
             return bool(x)
 
+    @openrlib.rlocked
     def __getitem__(self, i: int | slice) -> (
             bool |
             'sexp.NALogicalType' |
@@ -552,6 +552,7 @@ class BoolSexpVector(SexpVectorWithNumpyInterface):
                 'Indices must be integers or slices, not %s' % type(i))
         return res
 
+    @openrlib.rlocked
     def __setitem__(self, i: int | slice, value) -> None:
         cdata = self.__sexp__._cdata
         if isinstance(i, int):
@@ -588,6 +589,7 @@ class IntSexpVector(SexpVectorWithNumpyInterface):
     _R_GET_PTR = staticmethod(openrlib.INTEGER)
     _CAST_IN = staticmethod(nullable_int)
 
+    @openrlib.rlocked
     def __getitem__(self, i: int | slice) -> 'int | IntSexpVector':
         cdata = self.__sexp__._cdata
         if isinstance(i, int):
@@ -606,6 +608,7 @@ class IntSexpVector(SexpVectorWithNumpyInterface):
                 'Indices must be integers or slices, not %s' % type(i))
         return res
 
+    @openrlib.rlocked
     def __setitem__(self, i: int | slice, value) -> None:
         cdata = self.__sexp__._cdata
         if isinstance(i, int):
@@ -635,6 +638,7 @@ class FloatSexpVector(SexpVectorWithNumpyInterface):
     _CAST_IN = staticmethod(float)
     _R_GET_PTR = staticmethod(openrlib.REAL)
 
+    @openrlib.rlocked
     def __getitem__(
             self, i: int | slice
     ) -> 'float | FloatSexpVector':
@@ -652,6 +656,7 @@ class FloatSexpVector(SexpVectorWithNumpyInterface):
                             type(i))
         return res
 
+    @openrlib.rlocked
     def __setitem__(self, i: int | slice, value) -> None:
         cdata = self.__sexp__._cdata
         if isinstance(i, int):
@@ -697,6 +702,7 @@ class ComplexSexpVector(SexpVectorCCompatibleAbstract, SexpVector):
                 )
         return res
 
+    @openrlib.rlocked
     def __getitem__(
             self, i: int | slice
     ) -> 'complex | ComplexSexpVector':
@@ -715,6 +721,7 @@ class ComplexSexpVector(SexpVectorCCompatibleAbstract, SexpVector):
                 'Indices must be integers or slices, not %s' % type(i))
         return res
 
+    @openrlib.rlocked
     def __setitem__(self, i: int | slice, value) -> None:
         cdata = self.__sexp__._cdata
         if isinstance(i, int):
@@ -762,6 +769,7 @@ class PairlistSexpVector(SexpVector):
 
     _CAST_IN = staticmethod(conversion._get_cdata)
 
+    @openrlib.rlocked
     def __getitem__(self, i: int | slice) -> Sexp:
         cdata = self.__sexp__._cdata
         rlib = openrlib.rlib
@@ -883,6 +891,7 @@ class LangSexpVector(SexpVector):
         raise NotImplementedError()
 
     @_cdata_res_to_rinterface
+    @openrlib.rlocked
     def __getitem__(self, i: int):
         cdata = self.__sexp__._cdata
         i_c = _rinterface._python_index_to_c(cdata, i)
@@ -890,6 +899,7 @@ class LangSexpVector(SexpVector):
             openrlib.rlib.Rf_nthcdr(cdata, i_c)
         )
 
+    @openrlib.rlocked
     def __setitem__(self, i: int | slice,
                     value: sexp.SupportsSEXP) -> None:
         if isinstance(i, slice):
@@ -923,6 +933,7 @@ class LangSexpVector(SexpVector):
 class SexpClosure(Sexp):
 
     @_cdata_res_to_rinterface
+    @openrlib.rlocked
     def __call__(self, *args, **kwargs) -> Sexp:
         error_occured = _rinterface.ffi.new('int *', 0)
         with memorymanagement.rmemory() as rmemory:
@@ -941,6 +952,7 @@ class SexpClosure(Sexp):
         return res
 
     @_cdata_res_to_rinterface
+    @openrlib.rlocked
     def rcall(self, keyvals,
               environment: SexpEnvironment | None = None):
         """Call/evaluate an R function.
@@ -975,7 +987,8 @@ class SexpClosure(Sexp):
     @_cdata_res_to_rinterface
     def closureenv(self) -> SexpEnvironment:
         """Closure of the R function."""
-        return openrlib.rlib.R_ClosureEnv(self.__sexp__._cdata)
+        with openrlib.lock:
+            return openrlib.rlib.R_ClosureEnv(self.__sexp__._cdata)
 
 
 class SexpS4(Sexp):
@@ -987,6 +1000,7 @@ class SexpS4(Sexp):
 
 
 # TODO: clean up
+@openrlib.rlocked
 def make_extptr(obj, tag, protected):
     if protected is None:
         cdata_protected = openrlib.rlib.R_NilValue
@@ -1114,6 +1128,7 @@ NA_Real = None
 NA_Complex = None
 
 
+@openrlib.rlocked
 def initr(
         interactive: bool | None = None,
         _want_setcallbacks: bool = True,
@@ -1134,23 +1149,21 @@ def initr(
     # process.
 
     status = None
-    with openrlib.rlock:
+    if embedded.isinitialized():
+        logger.info('R is already initialized. No need to initialize.')
+        return None
 
-        if embedded.isinitialized():
-            logger.info('R is already initialized. No need to initialize.')
-            return None
-
-        _setrenvvars(_ENVVAR_ACTION_MAP)
-        if embedded.is_r_externally_initialized():
-            embedded._setinitialized()
-        else:
-            status = embedded._initr(interactive=interactive,
-                                     _want_setcallbacks=_want_setcallbacks,
-                                     _c_stack_limit=_c_stack_limit)
-            embedded.set_python_process_info()
-        atexit.register(endr, 0)
-        _rinterface._register_external_symbols()
-        _post_initr_setup()
+    _setrenvvars(_ENVVAR_ACTION_MAP)
+    if embedded.is_r_externally_initialized():
+        embedded._setinitialized()
+    else:
+        status = embedded._initr(interactive=interactive,
+                                 _want_setcallbacks=_want_setcallbacks,
+                                 _c_stack_limit=_c_stack_limit)
+        embedded.set_python_process_info()
+    atexit.register(endr, 0)
+    _rinterface._register_external_symbols()
+    _post_initr_setup()
     return status
 
 
@@ -1282,6 +1295,7 @@ def _setrenvvars(action_map: typing.Dict[str, _ENVVAR_ACTION]):
     os.environ.update(new_envvars)
 
 
+@openrlib.rlocked
 def _post_initr_setup() -> None:
 
     emptyenv.__sexp__ = _rinterface.SexpCapsule(openrlib.rlib.R_EmptyEnv)
@@ -1354,6 +1368,7 @@ def _find_first(nodes, of_type):
     )
 
 
+@openrlib.rlocked
 def rternalize(
         function: typing.Callable | None = None, *,
         signature: bool = False

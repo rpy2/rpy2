@@ -26,29 +26,32 @@ class ProtectionTracker(object):
     def protect(self, cdata: FFI.CData):
         """Pass-through function that adds the R object to the short-term
         stack of objects protected from garbase collection."""
-        cdata = openrlib.rlib.Rf_protect(cdata)
-        self._counter += 1
-        return cdata
+        with openrlib.lock:
+            cdata = openrlib.rlib.Rf_protect(cdata)
+            self._counter += 1
+            return cdata
 
     def unprotect(self, n: int) -> None:
         """Release the n objects last added to the protection stack."""
-        if n > self._counter:
-            raise ValueError('n > count')
-        self._counter -= n
-        openrlib.rlib.Rf_unprotect(n)
+        with openrlib.lock:
+            if n > self._counter:
+                raise ValueError('n > count')
+            self._counter -= n
+            openrlib.rlib.Rf_unprotect(n)
 
     def unprotect_all(self) -> None:
         """Release the total count of objects this instance knows to be
         protected from the protection stack."""
-        openrlib.rlib.Rf_unprotect(self._counter)
-        self._counter = 0
+        with openrlib.lock:
+            openrlib.rlib.Rf_unprotect(self._counter)
+            self._counter = 0
 
 
 @contextlib.contextmanager
+@openrlib.rlocked
 def rmemory() -> typing.Iterator[ProtectionTracker]:
     pt = ProtectionTracker()
-    with openrlib.rlock:
-        try:
-            yield pt
-        finally:
-            pt.unprotect_all()
+    try:
+        yield pt
+    finally:
+        pt.unprotect_all()

@@ -4,9 +4,40 @@ Release 3.7.0
 New features
 ------------
 
+- Attributes :attr:`rpy2.rinterface_lib.Sexp.maybe_shared` and
+  :attr:`rpy2.rinterface_lib.Sexp.maybe_referenced` are proxies for `MAYBE_SHARED`
+  and `MAYBE_REFERENCED` in R's C API.
+
+- Added C API maps to R's finalization interface:
+  `void R_RegisterFinalizerEx(SEXP s, SEXP fun, Rboolean onexit)`,
+  `void R_RegisterCFinalizerEx(SEXP s, R_CFinalizer_t fun, Rboolean onexit)`,
+  `void R_RunPendingFinalizers(void)`.
+
+- Added C API maps to unprotect an R object pointer -- `void Rf_unprotect_ptr(SEXP s)`.
+
+- Added C API maps to check is an R object is "S4" -- `Rboolean Rf_isS4(SEXP s)`.
+
+- Added C API maps to test R string objects, or reencode them --
+  `Rboolean Rf_charIsASCII(SEXP)`,
+  `Rboolean Rf_charIsUTF8(SEXP)`, `Rboolean Rf_charIsLatin1(SEXP)`,
+  `const char *Rf_reEnc(const char *x, cetype_t ce_in, cetype_t ce_out, int subst)`.
+
+- Added C API maps to handle R closures --
+  `SEXP R_mkClosure(SEXP formals, SEXP body, SEXP env)`,
+  `SEXP R_ClosureFormals(SEXP env)`,
+  `SEXP R_ClosureBody(SEXP env)`.
+
+- Expanded and consolidated C API maps to R's handling of external pointers --
+  `SEXP R_MakeExternalPtr(void *p, SEXP tag, SEXP prot)`,
+  `void *R_ExternalPtrAddr(SEXP s)`, `SEXP R_ExternalPtrTag(SEXP s)`,
+  `SEXP R_ExternalPtrProtected(SEXP s)`, `void R_ClearExternalPtr(SEXP s)`,
+  `void R_SetExternalPtrAddr(SEXP s, void *p)`, `void R_SetExternalPtrTag(SEXP s, SEXP tag)`,
+  `void R_SetExternalPtrProtected(SEXP s, SEXP p)`,
+  `SEXP R_MakeExternalPtrFn(DL_FUNC p, SEXP tag, SEXP prot)`,
+  `DL_FUNC R_ExternalPtrAddrFn(SEXP s)`.
+
 - Build/install target `arrow` to add :mod:`rpy2-arrow`.
   `pip install 'rpy2[arrow]'` or `pip install 'rpy2-robjects[arrow]'.
-
 
 Changes
 -------
@@ -16,6 +47,16 @@ Changes
 
 - The optional dependency on pandas now requires pandas >= 2.0 (and tests
   with latest `pandas` release).
+
+- Attributes :attr:`rpy2.rinterface_lib.Sexp.named` is deprecated. Use attributes
+  :attr:`rpy2.rinterface_lib.Sexp.maybe_shared` and
+  :attr:`rpy2.rinterface_lib.Sexp.maybe_referenced` instead.
+
+- The deprecated :func:`rpy2.rinterface.get_evaluation_context`: is now removed.
+
+- :attr:`rpy2.rinterface_lib.openrlib.lock` and :attr:`rpy2.rinterface_lib.openrlib.rlock`
+  are now more systematically used to protect R from possible concurrent calls to
+  its API.
 
 Bugs fixed
 ----------
@@ -2631,7 +2672,7 @@ Release 2.3.0
 New Features
 ------------
 
-:mod:`rpy2.rinterface`:
+:mod:`rpy2.rinterface`
 
 - C-level API, allowing other C-level modules to make use of utilities
   without going through the Python level. The exact definition of

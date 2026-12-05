@@ -12,6 +12,25 @@ def floatEqual(x, y, epsilon=0.00000001):
     return abs(x - y) < epsilon
 
 
+@pytest.mark.parametrize(
+    'cls, data',
+    ((ri.IntSexpVector, (2, 4, 6)),
+     (ri.FloatSexpVector, (2.0, 4.0, 6.0)),
+     (ri.StrSexpVector, ('ab', 'cd', 'ef')))
+)
+def test_getitem_int(cls, data):
+    sexp = cls(data)
+    res = tuple(
+        sexp.__getitem__(idx) for idx, value in enumerate(data)
+    )
+    assert data == res
+    # Negative integer (as Python allows them).
+    res = tuple(
+        sexp.__getitem__(-idx) for idx, value in enumerate(data, 1)
+    )
+    assert tuple(reversed(data)) == res
+
+
 def test_int():
     sexp = ri.IntSexpVector([1, ])
     isInteger = ri.globalenv.find("is.integer")
