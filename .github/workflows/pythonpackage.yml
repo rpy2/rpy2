@@ -148,8 +148,8 @@ jobs:
         echo "VENV_ACTIVATE=source rpy2-env/bin/activate" >> $GITHUB_ENV
         echo "R_LIBRARY=export LD_LIBRARY_PATH=$(python -m rpy2.situation LD_LIBRARY_PATH):${LD_LIBRARY_PATH}" >> $GITHUB_ENV
     - name: Set ARCHFLAGS on macOS
-        if: runner.os == 'macOS'
-        run: echo "ARCHFLAGS=-arch arm64" >> $GITHUB_ENV
+      if: startsWith(matrix.os, 'macos')
+      run: echo "ARCHFLAGS=-arch arm64" >> $GITHUB_ENV
     - name: Set virtualenv activation command (Windows)
       if: startsWith(matrix.os, 'windows')
       shell: bash
