@@ -54,6 +54,7 @@ else:
     )
 
 if cffi_mode_request == rpy2.situation.CFFI_MODE.API:
+    ctypes.CDLL(lib_path, mode=ctypes.RTLD_GLOBAL)
     import _rinterface_cffi_api as _rinterface_cffi  # type: ignore
     cffi_mode = rpy2.situation.CFFI_MODE.API
 elif cffi_mode_request == rpy2.situation.CFFI_MODE.ABI:
@@ -89,7 +90,7 @@ def rlocked(function):
     """Decorator for coarse locking of access to the R API."""
     @functools.wraps(function)
     def wrap(*args, **kwargs):
-        with openrlib.rlocked:
+        with rlock:
             return function(*args, **kwargs)
     return wrap
 
