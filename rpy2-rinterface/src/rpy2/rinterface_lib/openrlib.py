@@ -54,7 +54,6 @@ else:
     )
 
 if cffi_mode_request == rpy2.situation.CFFI_MODE.API:
-    ctypes.CDLL(lib_path, mode=ctypes.RTLD_GLOBAL)
     import _rinterface_cffi_api as _rinterface_cffi  # type: ignore
     cffi_mode = rpy2.situation.CFFI_MODE.API
 elif cffi_mode_request == rpy2.situation.CFFI_MODE.ABI:
