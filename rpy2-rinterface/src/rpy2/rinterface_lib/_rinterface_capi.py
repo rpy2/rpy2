@@ -742,9 +742,9 @@ class RParsingError(Exception):
         self.status = status
 
 
-@openrlib.rlocked
 @ffi_proxy.callback(ffi_proxy._parsevector_wrap_def,
                     openrlib._rinterface_cffi)
+@openrlib.rlocked
 def _parsevector_wrap(data: FFI.CData):
     try:
         cdata, num, status = ffi.from_handle(data)
