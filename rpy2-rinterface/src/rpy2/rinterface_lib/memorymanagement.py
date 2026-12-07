@@ -48,10 +48,10 @@ class ProtectionTracker(object):
 
 
 @contextlib.contextmanager
-@openrlib.rlocked
 def rmemory() -> typing.Iterator[ProtectionTracker]:
     pt = ProtectionTracker()
-    try:
-        yield pt
-    finally:
-        pt.unprotect_all()
+    with openrlib.rlocked:
+        try:
+            yield pt
+        finally:
+            pt.unprotect_all()
