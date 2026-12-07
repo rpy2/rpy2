@@ -89,7 +89,7 @@ def rlocked(function):
     """Decorator for coarse locking of access to the R API."""
     @functools.wraps(function)
     def wrap(*args, **kwargs):
-        with rlock:
+        with openrlib.rlocked:
             return function(*args, **kwargs)
     return wrap
 
