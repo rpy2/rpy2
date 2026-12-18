@@ -50,7 +50,7 @@ class ProtectionTracker(object):
 @contextlib.contextmanager
 def rmemory() -> typing.Iterator[ProtectionTracker]:
     pt = ProtectionTracker()
-    with openrlib.rlocked:
+    with openrlib.rlock:
         try:
             yield pt
         finally:
