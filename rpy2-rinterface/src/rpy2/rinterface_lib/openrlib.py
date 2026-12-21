@@ -1,3 +1,4 @@
+import functools
 import logging
 import os
 import platform
@@ -86,6 +87,7 @@ rlock = threading.RLock()
 
 def rlocked(function):
     """Decorator for coarse locking of access to the R API."""
+    @functools.wraps(function)
     def wrap(*args, **kwargs):
         with rlock:
             return function(*args, **kwargs)

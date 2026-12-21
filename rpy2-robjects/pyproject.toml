@@ -9,9 +9,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "rpy2-robjects"
 description = "Python interface to the R language (embedded R)"
-readme = "README.md"
+readme = "README.rst"
 requires-python = ">=3.10"
-license = { text = "GPLv2+" }
+license = "GPL-2.0-or-later"
 authors = [{ name = "Laurent Gautier", email = "lgautier@gmail.com" }]
 classifiers = [
     "Programming Language :: Python",
@@ -22,7 +22,6 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
-    "License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
 ]

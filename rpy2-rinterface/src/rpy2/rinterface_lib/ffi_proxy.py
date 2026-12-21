@@ -79,6 +79,7 @@ def callback(
             )
         elif get_ffi_mode(_rinterface_cffi) == InterfaceType.API:
             res = _rinterface_cffi.ffi.def_extern(
+                name=definition.name,
                 error=error, onerror=onerror
             )(func)
         else:
