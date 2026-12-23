@@ -237,6 +237,18 @@ class TestNumpyConversions(object):
             a = robjects.r('c(1.0, 2.0, 3.0)')
         assert isinstance(a, numpy.ndarray)
 
+    def test_rinteger64_to_numpy(self):
+        # The class "integer64" in the R package bit64 stores 64-bit integers
+        # in the memory of an R vector of doubles.
+        values = numpy.array([2**53 + 1, -5, 0], dtype='int64')
+        r_vec = rinterface.FloatSexpVector.from_memoryview(
+            memoryview(values.view('float64')))
+        r_vec.rclass = rinterface.StrSexpVector(('integer64', ))
+        with (robjects.default_converter + rpyn.converter).context() as cv:
+            a = cv.rpy2py(r_vec)
+        assert a.dtype == numpy.int64
+        assert a.tolist() == values.tolist()
+
 
 @pytest.mark.skipif(not has_numpy,
                     reason='package numpy cannot be imported')

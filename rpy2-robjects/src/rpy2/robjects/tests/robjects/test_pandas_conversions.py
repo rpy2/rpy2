@@ -381,6 +381,26 @@ class TestPandasConversions(object):
             py_dataf = robjects.conversion.converter_ctx.get().rpy2py(r_dataf)
         assert pandas.core.dtypes.common.is_datetime64_any_dtype(py_dataf['mydate'])
 
+    @pytest.mark.parametrize(
+        'values, dtype',
+        ([(2**53 + 1, -5, 0), 'int64'],
+         [(2**53 + 1, -5, None), 'Int64'])
+    )
+    def test_integer64_in_dataframe_to_pandas(self, values, dtype):
+        # The class "integer64" in the R package bit64 stores 64-bit integers
+        # in the memory of an R vector of doubles. The smallest one is NA.
+        bits = numpy.array([-2**63 if x is None else x for x in values],
+                           dtype='int64')
+        r_vec = rinterface.FloatSexpVector.from_memoryview(
+            memoryview(bits.view('float64')))
+        r_vec.rclass = rinterface.StrSexpVector(('integer64', ))
+        r_dataf = robjects.vectors.DataFrame({'id': r_vec})
+        with (default_converter + rpyp.converter).context() as cv:
+            py_dataf = cv.rpy2py(r_dataf)
+        pandas.testing.assert_series_equal(
+            py_dataf['id'].reset_index(drop=True),
+            pandas.Series(values, dtype=dtype, name='id'))
+
     def test_no_zone_issue1079(self):
         # ZoneInfo object can be missing the attribute `zone`.
         tz = ZoneInfo("UTC")        

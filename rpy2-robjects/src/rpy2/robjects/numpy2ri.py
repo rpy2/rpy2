@@ -216,7 +216,12 @@ def rpy2py_list(obj: rinterface.ListSexpVector):
 
 @rpy2py.register(rinterface.FloatSexpVector)
 def rpy2py_floatvector(obj):
-    return numpy.array(obj)
+    res = numpy.array(obj)
+    if 'integer64' in obj.rclass:
+        # The R class "integer64" (R package bit64) stores 64-bit integers
+        # in the memory of an R vector of doubles.
+        res = res.view(numpy.int64)
+    return res
 
 
 @rpy2py.register(rinterface.CharSexp)

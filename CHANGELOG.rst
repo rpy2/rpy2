@@ -64,6 +64,11 @@ Bugs fixed
 - R's `gpplot2` no longer has a function `+`. `ggplot2::add_gg` is now
   mapped to Python's `__add__`.
 
+- The converters in :mod:`rpy2.robjects.numpy2ri` and :mod:`rpy2.robjects.pandas2ri`
+  returned R vectors of class "integer64" (R package `bit64`, used by
+  `data.table::fread` for large integers) as meaningless floats, for example
+  4.45e-308 for 9007199254740993. They are now 64-bit integers.
+
 
 Release 3.6.9
 =============

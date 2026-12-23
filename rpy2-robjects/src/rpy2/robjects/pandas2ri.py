@@ -259,8 +259,13 @@ def ri2py_vector(obj):
 def rpy2py_floatvector(obj):
     if POSIXct.isrinstance(obj):
         return rpy2py(POSIXct(obj))
-    else:
-        return numpy2ri.rpy2py(obj)
+    res = numpy2ri.rpy2py(obj)
+    if 'integer64' in obj.rclass and res.ndim == 1:
+        # The smallest 64-bit integer is the NA of the R class "integer64".
+        mask = res == numpy.iinfo(numpy.int64).min
+        if mask.any():
+            res = pandas.arrays.IntegerArray(res, mask)
+    return res
 
 
 @rpy2py.register(POSIXct)
