@@ -155,6 +155,9 @@ class VectorOperationsDelegator(object):
         res = globalenv_ri.find('+')(self._parent, cv.py2rpy(x))
         return cv.rpy2py(res)
 
+    def __bool__(self):
+        return len(self) > 0
+
     def __sub__(self, x):
         cv = conversion.get_conversion()
         res = globalenv_ri.find('-')(self._parent, cv.py2rpy(x))

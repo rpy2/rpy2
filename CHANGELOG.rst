@@ -39,6 +39,7 @@ New features
 - Build/install target `arrow` to add :mod:`rpy2-arrow`.
   `pip install 'rpy2[arrow]'` or `pip install 'rpy2-robjects[arrow]'.
 
+
 Changes
 -------
 
@@ -57,6 +58,11 @@ Changes
 - :attr:`rpy2.rinterface_lib.openrlib.lock` and :attr:`rpy2.rinterface_lib.openrlib.rlock`
   are now more systematically used to protect R from possible concurrent calls to
   its API.
+
+  - The method `__bool__` for the R-operator (attribute `.ro` for robjects-levels
+  vectors / arrays) now raises a `ValueError`. Python scalar boolean logic does not make
+  sense for R vectors.
+
 
 Bugs fixed
 ----------
