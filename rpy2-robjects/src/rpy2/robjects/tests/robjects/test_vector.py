@@ -145,6 +145,12 @@ def test_r_mod():
                                       (0, 1, 0)))
 
 
+def test_r_python_scalar_and():
+    v = robjects.vectors.BoolVector((True, False))
+    with pytest.raises(ValueError):
+        v.ro and True
+
+
 def test_r_and():
     v = robjects.vectors.BoolVector((True, False))
     res = v.ro & True
