@@ -176,6 +176,38 @@ jobs:
         ${{ env.VENV_ACTIVATE }}
         cd rpy2-rinterface
         python -m build -o dist/ --wheel .
+    - name: Verify wheel has no hardcoded libR path or rpath (Linux)
+      if: startsWith(matrix.os, 'ubuntu')
+      run: |
+        TMPDIR=$(mktemp -d)
+        unzip -q rpy2-rinterface/dist/rpy2_rinterface-*.whl -d "$TMPDIR"
+        API_SO=$(find "$TMPDIR" -name '_rinterface_cffi_api*.so' | head -n 1)
+        test -n "$API_SO"
+        DYN=$(readelf -d "$API_SO" | grep -E 'NEEDED|RPATH|RUNPATH' || true)
+        echo "$DYN"
+        if echo "$DYN" | grep -qE 'RPATH|RUNPATH|libR|/'; then
+          echo "ERROR: Unexpected RPATH/RUNPATH or libR/absolute dependency in $API_SO"
+          exit 1
+        fi
+        rm -rf "$TMPDIR"
+    - name: Verify wheel has no hardcoded libR path or rpath (macOS)
+      if: startsWith(matrix.os, 'macos')
+      run: |
+        TMPDIR=$(mktemp -d)
+        unzip -q rpy2-rinterface/dist/rpy2_rinterface-*.whl -d "$TMPDIR"
+        API_SO=$(find "$TMPDIR" -name '_rinterface_cffi_api*.so' | head -n 1)
+        test -n "$API_SO"
+        DEPS=$(otool -L "$API_SO" | tail -n +2)
+        echo "$DEPS"
+        if echo "$DEPS" | grep -qE 'libR|R\.framework'; then
+          echo "ERROR: Unexpected libR dependency in $API_SO"
+          exit 1
+        fi
+        if otool -l "$API_SO" | grep -q 'LC_RPATH'; then
+          echo "ERROR: Unexpected LC_RPATH in $API_SO"
+          exit 1
+        fi
+        rm -rf "$TMPDIR"
     - uses: actions/upload-artifact@v7
       with:
         name: rpy2-rinterface-${{ matrix.os }}-py${{ matrix.python-version }}-r${{ matrix.r-version }}
