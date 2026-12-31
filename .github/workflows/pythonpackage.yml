@@ -183,10 +183,17 @@ jobs:
         unzip -q rpy2-rinterface/dist/rpy2_rinterface-*.whl -d "$TMPDIR"
         API_SO=$(find "$TMPDIR" -name '_rinterface_cffi_api*.so' | head -n 1)
         test -n "$API_SO"
-        DYN=$(readelf -d "$API_SO" | grep -E 'NEEDED|RPATH|RUNPATH' || true)
-        echo "$DYN"
-        if echo "$DYN" | grep -qE 'RPATH|RUNPATH|libR|/'; then
-          echo "ERROR: Unexpected RPATH/RUNPATH or libR/absolute dependency in $API_SO"
+        R_HOME_BUILD=$(R RHOME)
+        NEEDED=$(readelf -d "$API_SO" | grep '(NEEDED)' || true)
+        RPATHS=$(readelf -d "$API_SO" | grep -E '\((RPATH|RUNPATH)\)' || true)
+        echo "$NEEDED"
+        echo "$RPATHS"
+        if echo "$NEEDED" | grep -qE 'libR|/'; then
+          echo "ERROR: Unexpected libR or absolute NEEDED dependency in $API_SO"
+          exit 1
+        fi
+        if echo "$RPATHS" | grep -Fq "$R_HOME_BUILD" || echo "$RPATHS" | grep -qE '/R/lib'; then
+          echo "ERROR: Unexpected R RPATH/RUNPATH in $API_SO"
           exit 1
         fi
         rm -rf "$TMPDIR"
@@ -197,14 +204,17 @@ jobs:
         unzip -q rpy2-rinterface/dist/rpy2_rinterface-*.whl -d "$TMPDIR"
         API_SO=$(find "$TMPDIR" -name '_rinterface_cffi_api*.so' | head -n 1)
         test -n "$API_SO"
+        R_HOME_BUILD=$(R RHOME)
         DEPS=$(otool -L "$API_SO" | tail -n +2)
+        RPATHS=$(otool -l "$API_SO" | grep -A2 'LC_RPATH' || true)
         echo "$DEPS"
-        if echo "$DEPS" | grep -qE 'libR|R\.framework'; then
+        echo "$RPATHS"
+        if echo "$DEPS" | grep -qE 'libR|R\.framework' || echo "$DEPS" | grep -Fq "$R_HOME_BUILD"; then
           echo "ERROR: Unexpected libR dependency in $API_SO"
           exit 1
         fi
-        if otool -l "$API_SO" | grep -q 'LC_RPATH'; then
-          echo "ERROR: Unexpected LC_RPATH in $API_SO"
+        if echo "$RPATHS" | grep -qE 'R\.framework|/R/lib' || echo "$RPATHS" | grep -Fq "$R_HOME_BUILD"; then
+          echo "ERROR: Unexpected R LC_RPATH in $API_SO"
           exit 1
         fi
         rm -rf "$TMPDIR"

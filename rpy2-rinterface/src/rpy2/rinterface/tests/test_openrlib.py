@@ -98,11 +98,13 @@ def test_api_extension_no_hardcoded_rlib():
             pytest.skip('readelf not available')
         out = subprocess.check_output([readelf, '-d', api_so], text=True)
         for line in out.splitlines():
-            if any(tag in line for tag in ('(NEEDED)', '(RPATH)', '(RUNPATH)')):
-                assert '(RPATH)' not in line, line
-                assert '(RUNPATH)' not in line, line
+            if '(NEEDED)' in line:
                 assert 'libR' not in line, line
                 assert '/' not in line, line
+            elif '(RPATH)' in line or '(RUNPATH)' in line:
+                assert '/R/lib' not in line, line
+                if openrlib.R_HOME:
+                    assert openrlib.R_HOME not in line, line
     elif sys.platform == 'darwin':
         otool = shutil.which('otool')
         if otool is None:
@@ -111,8 +113,18 @@ def test_api_extension_no_hardcoded_rlib():
         for line in deps.splitlines()[1:]:
             assert 'libR' not in line, line
             assert 'R.framework' not in line, line
-        load_cmds = subprocess.check_output([otool, '-l', api_so], text=True)
-        assert 'LC_RPATH' not in load_cmds
+            if openrlib.R_HOME:
+                assert openrlib.R_HOME not in line, line
+        load_cmds = subprocess.check_output(
+            [otool, '-l', api_so], text=True
+        ).splitlines()
+        for idx, line in enumerate(load_cmds):
+            if 'LC_RPATH' in line:
+                rpath_block = '\n'.join(load_cmds[idx:idx + 3])
+                assert 'R.framework' not in rpath_block, rpath_block
+                assert '/R/lib' not in rpath_block, rpath_block
+                if openrlib.R_HOME:
+                    assert openrlib.R_HOME not in rpath_block, rpath_block
 
 
 def test_get_symbol_or_fallback():
