@@ -221,7 +221,7 @@ presented above).
 
 Instances of :class:`rpy2.robjects.conversion.NameClassMap` can map and R class name to
 a Python class. Remember that this mapping only happen within the context of an :mod:`rpy2.rinterface`
-class though. The attribute :attr:`rpy2.robjects.conversion.Converter._rpy2py_nc_name` is
+class though. The attribute :attr:`rpy2.robjects.conversion.Converter.rpy2py_nc_map` is
 a :class:`dict` where keys are :mod:`rpy2.rinterface` classes to wrap C-level R objects, and
 values are instances of :class:`rpy2.robjects.conversion.NameClassMap`.
 
@@ -231,12 +231,16 @@ can be added to a converter with:
 
 .. code-block:: python
 
+   from rpy2 import rinterface
+
    class Lm(rinterface.ListSexpVector):
        # implement attributes, properties, methods to make the handling of
        # the R object more convenient on the Python side
        pass
 
-   clsmap = myconverter._rpy2py_nc_name[rinterface.ListSexpVector]
+   # Start with a copy of the default rules.
+   my_converter = Converter('default and lm', template=default_converter)
+   clsmap = my_converter.rpy2py_nc_map[rinterface.ListSexpVector]
    clsmap.update({'lm': Lm})
 
 
@@ -357,6 +361,60 @@ Then we can test it with:
 At the time of writing :func:`singledispath` does not provide a way to `unregister`.
 Removing the additional conversion rule without restarting Python is left as an
 exercise for the reader.
+
+The rule can also depend on the R class. For example, the difference between two times
+is an R vector of doubles with the class `difftime`. The unit is in an attribute, and R
+picks it when it subtracts the times:
+
+.. code-block:: r
+
+   > start <- as.POSIXct("2026-01-01 10:00:00", tz = "UTC")
+   > start + 30 - start
+   Time difference of 30 secs
+   > start + 7200 - start
+   Time difference of 2 hours
+
+In Python these are vectors with the values 30 and 2 by default, and the unit is easy to
+miss. With a rule for the class `difftime` we can get :class:`datetime.timedelta` objects
+instead:
+
+.. code-block:: python
+
+   import datetime
+   import math
+   import rpy2.robjects as robjects
+   from rpy2.rinterface import FloatSexpVector, StrSexpVector, baseenv
+   from rpy2.robjects.conversion import Converter
+
+   def difftime_to_timedelta(obj):
+       seconds = baseenv['as.numeric'](obj, units=StrSexpVector(['secs']))
+       return [None if math.isnan(x) else datetime.timedelta(seconds=x)
+               for x in seconds]
+
+   # Start with a copy of the default rules.
+   my_rules = Converter('default and difftime',
+                        template=robjects.default_converter)
+   my_rules.rpy2py_nc_map[FloatSexpVector].update(
+       {'difftime': difftime_to_timedelta}
+   )
+
+   with my_rules.context():
+       res = robjects.r('as.difftime(c(2, NA), units = "hours")')
+
+>>> res
+[datetime.timedelta(seconds=7200), None]
+
+Other R vectors of doubles are converted as before.
+
+The same works for other R classes. The key in `rpy2py_nc_map` is the :mod:`rpy2.rinterface`
+class for the type of the R object at the C level, for example :class:`IntSexpVector`
+for integers or :class:`ListSexpVector` for lists. The class `integer64` in the R package
+`bit64` is another one for vectors of doubles: it stores 64-bit integers in the memory of
+the doubles, so its function only has to return ``numpy.array(obj).view('int64')``. A
+missing value is then ``-2**63``.
+
+The map is used by the functions in `default_converter`. If a converter that is added to
+it registers its own function for a type, that function is used instead.
 
 .. note::
 
