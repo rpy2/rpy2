@@ -58,6 +58,16 @@ Changes
   are now more systematically used to protect R from possible concurrent calls to
   its API.
 
+- On POSIX systems (Linux, macOS, FreeBSD), the CFFI API extension is now built
+  by default without recording a fixed absolute path or ``rpath`` to ``libR``,
+  and instead loads ``libR`` dynamically at runtime via
+  :mod:`rpy2.rinterface_lib.openrlib` for portability across R releases and
+  installations. The legacy fixed-path build can still be selected at build time
+  with ``RPY2_RLIB_LINK_MODE=FIXED``. On Linux/glibc, when ``LD_LIBRARY_PATH``
+  does not include R's library directory, a fallback registers bare SONAMEs on
+  ``link_map`` (emitting a ``RuntimeWarning``) and can be disabled with
+  ``RPY2_LINUX_SONAME_FALLBACK=0``.
+
 Bugs fixed
 ----------
 

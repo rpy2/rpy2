@@ -227,6 +227,89 @@ Compiling on OS X
 *XCode* tools will be required in order to build rpy2 in API mode. Please refer to the documentation on the Apple
 site for more details about what they are and how to install them.
 
+
+Linking against R's shared library
+----------------------------------
+
+Starting with rpy2 3.7.0, POSIX (Linux, macOS, FreeBSD) builds of the CFFI API
+extension no longer link directly against ``libR`` or embed a build-time
+``rpath`` by default. Instead, R symbols are left unresolved at link time and
+:mod:`rpy2.rinterface_lib.openrlib` locates ``libR`` at runtime from ``R_HOME``
+(or ``R RHOME``) and loads it with ``RTLD_GLOBAL`` before importing
+``_rinterface_cffi_api`` (or reuses an already-loaded ``libR`` when Python is
+embedded inside R). This prevents pre-compiled wheels from recording an
+absolute build-machine library path (such as a versioned macOS ``R.framework``
+install name or a build-specific Linux ``DT_RUNPATH``) and makes binaries
+portable across R releases and installation layouts (CRAN installers, Homebrew,
+Conda, ``rig``, system packages, or custom ``R_HOME``).
+
+On Windows, the extension continues to link against ``R.dll`` by relative name
+and adds R's ``bin`` directory at runtime via ``os.add_dll_directory``.
+
+The build-time and runtime linking behavior can be controlled with the
+following environment variables:
+
+``RPY2_RLIB_LINK_MODE`` (build time)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Controls how the CFFI API extension links against ``libR`` on POSIX systems
+when building from source (case-insensitive):
+
+- ``DYNAMIC`` *(default when unset or empty)*: Do not link directly against
+  ``libR`` or embed ``-Wl,-rpath``; resolve and preload ``libR`` dynamically at
+  runtime.
+- ``FIXED``: Restore the legacy build behavior, linking directly against
+  ``libR`` (and ``BLAS_LIBS``) and embedding ``-Wl,-rpath`` pointing to the
+  build-time R library directory. This can be useful when building from source
+  for a single fixed R installation.
+
+Any other non-empty value raises a :exc:`ValueError`.
+
+.. code-block:: bash
+
+   # Build from source with a fixed rpath / direct link to libR:
+   RPY2_RLIB_LINK_MODE=FIXED pip install --no-binary rpy2-rinterface rpy2
+
+``RPY2_LINUX_SONAME_FALLBACK`` (runtime, Linux/glibc only)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+On Linux, upstream R commonly builds ``libR.so`` (as well as ``libRblas.so``
+and ``libRlapack.so``) without a ``DT_SONAME`` ELF entry, while R's compiled
+packages (such as ``stats.so`` or ``methods.so``) declare ``DT_NEEDED:
+libR.so`` without an ``rpath``. When using a non-system R installation (for
+example ``rig`` or ``/opt/R/<version>``) without ``LD_LIBRARY_PATH`` set prior
+to starting Python, glibc cannot match ``libR.so`` to the already-loaded full
+path.
+
+When this occurs on Linux with GNU libc (``glibc``), :mod:`rpy2.rinterface_lib.openrlib`
+attempts a fallback that registers bare SONAMEs (``libR.so``, and
+``libRblas.so`` / ``libRlapack.so`` when present) on glibc's ``link_map`` via
+``dlinfo(RTLD_DI_LINKMAP)``, and emits a :exc:`RuntimeWarning`. Because
+mutating ``link_map->l_name`` causes tools that read it (such as ``dladdr()``,
+``gdb``, or profilers) to see the bare SONAME instead of the full path, setting
+``LD_LIBRARY_PATH`` before starting Python is recommended when using non-system
+R installations:
+
+.. code-block:: bash
+
+   export LD_LIBRARY_PATH="$(python -m rpy2.situation LD_LIBRARY_PATH):${LD_LIBRARY_PATH}"
+
+The fallback is never attempted on macOS, FreeBSD, Windows, or non-glibc Linux
+(such as ``musl``), and is skipped automatically when ``LD_LIBRARY_PATH``
+already includes R's library directory or when ``libR.so`` is already
+resolvable (e.g. system ``/usr/lib/libR.so`` or Conda R).
+
+Accepted values for ``RPY2_LINUX_SONAME_FALLBACK`` (case-insensitive):
+
+- ``1`` or ``true`` *(default when unset or empty)*: Enable the glibc SONAME
+  fallback (with a :exc:`RuntimeWarning` when triggered).
+- ``0`` or ``false``: Disable the fallback. When disabled and ``LD_LIBRARY_PATH``
+  is not configured for a non-system R installation whose ``libR.so`` cannot be
+  loaded directly, loading API mode fails instead of modifying ``link_map``.
+
+Any other non-empty value (including strings such as ``on``, ``off``, ``yes``,
+or ``no``) raises a :exc:`ValueError`.
+
 .. index::
   single: test;whole installation
 

@@ -200,34 +200,56 @@ def createbuilder_api():
     rpy2_h = read_source('RPY2.h')
     source += rpy2_h
 
-    # Get various compiling flags from R itself.
-    r_home = situation.get_r_home()
-    if r_home is None:
-        sys.exit('Error: rpy2 in API mode cannot be built without R in '
-                 'the PATH or R_HOME defined. Correct this or force '
-                 'ABI mode-only by defining the environment variable '
-                 'RPY2_CFFI_MODE=ABI')
     c_ext = situation.CExtensionOptions()
-    c_ext.add_lib(
-        *(situation.get_r_flags(r_home, '--ldflags'))
-    )
-    # On Windows, R.dll already embeds the necessary BLAS routines via
-    # Rblas.dll, which it loads at runtime.  Linking BLAS_LIBS separately
-    # is not needed and may introduce MinGW-specific libraries (e.g.
-    # -lgfortran, -lm, -lquadmath) that are not available as MSVC-style
-    # import libraries, causing link errors in some build configurations.
-    if os.name != 'nt':
+    if (
+        os.name == 'nt'
+        or situation.get_rlib_link_mode() == situation.RLIB_LINK_MODE.FIXED
+    ):
+        # Get various compiling flags from R itself.
+        r_home = situation.get_r_home()
+        if r_home is None:
+            sys.exit('Error: rpy2 in API mode cannot be built without R in '
+                     'the PATH or R_HOME defined. Correct this or force '
+                     'ABI mode-only by defining the environment variable '
+                     'RPY2_CFFI_MODE=ABI')
         c_ext.add_lib(
-            *(situation.get_r_libs(r_home, 'BLAS_LIBS'))
+            *(situation.get_r_flags(r_home, '--ldflags'))
         )
-    c_ext.add_include(
-        *situation.get_r_flags(r_home, '--cppflags')
-    )
-    # -Wl,-rpath is a POSIX/ELF linker concept not applicable on Windows.
-    if os.name != 'nt':
-        c_ext.extra_link_args.append(
-            f'-Wl,-rpath,{situation.get_rlib_rpath(r_home)}'
+        # On Windows, R.dll already embeds the necessary BLAS routines via
+        # Rblas.dll, which it loads at runtime.  Linking BLAS_LIBS separately
+        # is not needed and may introduce MinGW-specific libraries (e.g.
+        # -lgfortran, -lm, -lquadmath) that are not available as MSVC-style
+        # import libraries, causing link errors in some build configurations.
+        if os.name != 'nt':
+            c_ext.add_lib(
+                *(situation.get_r_libs(r_home, 'BLAS_LIBS'))
+            )
+        c_ext.add_include(
+            *situation.get_r_flags(r_home, '--cppflags')
         )
+        # -Wl,-rpath is a POSIX/ELF linker concept not applicable on Windows.
+        if os.name != 'nt':
+            c_ext.extra_link_args.append(
+                f'-Wl,-rpath,{situation.get_rlib_rpath(r_home)}'
+            )
+    else:
+        # On POSIX (Linux, macOS, FreeBSD), do not link directly against libR
+        # or embed a build-time rpath by default. Linking against -lR records
+        # an absolute install name on macOS (e.g.
+        # /Library/Frameworks/R.framework/Versions/X.Y-arm64/Resources/lib/libR.dylib)
+        # and a build-specific DT_RUNPATH plus transitive library dependencies
+        # on Linux, reducing portability across R releases and installations.
+        # Instead, leave R symbols undefined at link time (as Python C
+        # extensions do for libpython) and resolve them at runtime from libR
+        # preloaded with RTLD_GLOBAL by rpy2.rinterface_lib.openrlib.
+        # Set RPY2_RLIB_LINK_MODE=FIXED at build time to restore the legacy
+        # fixed-path linking behavior.
+        if sys.platform == 'darwin':
+            c_ext.extra_link_args.append('-Wl,-undefined,dynamic_lookup')
+        else:
+            c_ext.extra_link_args.append(
+                '-Wl,--unresolved-symbols=ignore-all'
+            )
     # TODO: What is this about?
     if 'RPY2_RLEN_LONG' in definitions:
         definitions['RPY2_RLEN_LONG'] = True

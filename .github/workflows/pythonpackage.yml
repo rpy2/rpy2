@@ -176,6 +176,48 @@ jobs:
         ${{ env.VENV_ACTIVATE }}
         cd rpy2-rinterface
         python -m build -o dist/ --wheel .
+    - name: Verify wheel has no hardcoded libR path or rpath (Linux)
+      if: startsWith(matrix.os, 'ubuntu')
+      run: |
+        TMPDIR=$(mktemp -d)
+        unzip -q rpy2-rinterface/dist/rpy2_rinterface-*.whl -d "$TMPDIR"
+        API_SO=$(find "$TMPDIR" -name '_rinterface_cffi_api*.so' | head -n 1)
+        test -n "$API_SO"
+        R_HOME_BUILD=$(R RHOME)
+        NEEDED=$(readelf -d "$API_SO" | grep '(NEEDED)' || true)
+        RPATHS=$(readelf -d "$API_SO" | grep -E '\((RPATH|RUNPATH)\)' || true)
+        echo "$NEEDED"
+        echo "$RPATHS"
+        if echo "$NEEDED" | grep -qE 'libR|/'; then
+          echo "ERROR: Unexpected libR or absolute NEEDED dependency in $API_SO"
+          exit 1
+        fi
+        if echo "$RPATHS" | grep -Fq "$R_HOME_BUILD" || echo "$RPATHS" | grep -qE '/R/lib'; then
+          echo "ERROR: Unexpected R RPATH/RUNPATH in $API_SO"
+          exit 1
+        fi
+        rm -rf "$TMPDIR"
+    - name: Verify wheel has no hardcoded libR path or rpath (macOS)
+      if: startsWith(matrix.os, 'macos')
+      run: |
+        TMPDIR=$(mktemp -d)
+        unzip -q rpy2-rinterface/dist/rpy2_rinterface-*.whl -d "$TMPDIR"
+        API_SO=$(find "$TMPDIR" -name '_rinterface_cffi_api*.so' | head -n 1)
+        test -n "$API_SO"
+        R_HOME_BUILD=$(R RHOME)
+        DEPS=$(otool -L "$API_SO" | tail -n +2)
+        RPATHS=$(otool -l "$API_SO" | grep -A2 'LC_RPATH' || true)
+        echo "$DEPS"
+        echo "$RPATHS"
+        if echo "$DEPS" | grep -qE 'libR|R\.framework' || echo "$DEPS" | grep -Fq "$R_HOME_BUILD"; then
+          echo "ERROR: Unexpected libR dependency in $API_SO"
+          exit 1
+        fi
+        if echo "$RPATHS" | grep -qE 'R\.framework|/R/lib' || echo "$RPATHS" | grep -Fq "$R_HOME_BUILD"; then
+          echo "ERROR: Unexpected R LC_RPATH in $API_SO"
+          exit 1
+        fi
+        rm -rf "$TMPDIR"
     - uses: actions/upload-artifact@v7
       with:
         name: rpy2-rinterface-${{ matrix.os }}-py${{ matrix.python-version }}-r${{ matrix.r-version }}

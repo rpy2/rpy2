@@ -23,6 +23,8 @@ else:
     r_version_folder = 'i386'
 
 ENVVAR_CFFI_TYPE: str = 'RPY2_CFFI_MODE'
+ENVVAR_RLIB_LINK_MODE: str = 'RPY2_RLIB_LINK_MODE'
+ENVVAR_LINUX_SONAME_FALLBACK: str = 'RPY2_LINUX_SONAME_FALLBACK'
 ENCODING_LOCALE = locale.getpreferredencoding()
 ENCODING_SYS = sys.getdefaultencoding()
 
@@ -32,6 +34,11 @@ class CFFI_MODE(enum.Enum):
     ABI = 'ABI'
     BOTH = 'BOTH'
     ANY = 'ANY'
+
+
+class RLIB_LINK_MODE(enum.Enum):
+    DYNAMIC = 'DYNAMIC'
+    FIXED = 'FIXED'
 
 
 def get_cffi_mode(default=CFFI_MODE.ANY):
@@ -51,6 +58,57 @@ def get_cffi_mode(default=CFFI_MODE.ANY):
         )
     logger.info(f'cffi mode is {res}')
     return res
+
+
+def _parse_bool_envvar(envvar: str, default: bool) -> bool:
+    raw = os.environ.get(envvar, '').strip()
+    if not raw:
+        return default
+    lowered = raw.lower()
+    if lowered in ('1', 'true'):
+        return True
+    if lowered in ('0', 'false'):
+        return False
+    raise ValueError(f'Invalid value for {envvar}: {raw}')
+
+
+def get_rlib_link_mode(
+    default: RLIB_LINK_MODE = RLIB_LINK_MODE.DYNAMIC,
+) -> RLIB_LINK_MODE:
+    """Resolve whether API mode links libR with a fixed path or dynamically.
+
+    Controlled at build time by the environment variable
+    ``RPY2_RLIB_LINK_MODE`` (``DYNAMIC`` or ``FIXED``, case-insensitive).
+    Defaults to ``RLIB_LINK_MODE.DYNAMIC`` (portable POSIX build resolving
+    ``libR`` dynamically at runtime without recording an absolute path or
+    rpath). Set ``RPY2_RLIB_LINK_MODE=FIXED`` to restore the legacy build
+    linking directly against ``libR`` with ``-Wl,-rpath``.
+    """
+    mode = os.environ.get(ENVVAR_RLIB_LINK_MODE, '').strip()
+    res: Optional[RLIB_LINK_MODE] = None
+    if not mode:
+        res = default
+    else:
+        for m in (RLIB_LINK_MODE.DYNAMIC, RLIB_LINK_MODE.FIXED):
+            if mode.upper() == m.value:
+                res = m
+                break
+    if res is None:
+        raise ValueError(
+            f'Invalid value for {ENVVAR_RLIB_LINK_MODE}: {mode}'
+        )
+    logger.info(f'rlib link mode is {res}')
+    return res
+
+
+def get_linux_soname_fallback(default: bool = True) -> bool:
+    """Return whether the glibc link_map SONAME fallback is enabled.
+
+    Controlled by the environment variable ``RPY2_LINUX_SONAME_FALLBACK``.
+    When unset or empty, returns ``default`` (``True``). Accepted values
+    (case-insensitive): ``1``/``true`` to enable, ``0``/``false`` to disable.
+    """
+    return _parse_bool_envvar(ENVVAR_LINUX_SONAME_FALLBACK, default=default)
 
 
 def assert_python_version():
