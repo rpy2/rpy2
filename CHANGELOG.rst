@@ -74,6 +74,11 @@ Bugs fixed
 - R's `gpplot2` no longer has a function `+`. `ggplot2::add_gg` is now
   mapped to Python's `__add__`.
 
+- Conversion rules for R classes (:attr:`Converter.rpy2py_nc_map`) are no longer
+  ignored for R vectors of doubles with :mod:`rpy2.robjects.numpy2ri` and
+  :mod:`rpy2.robjects.pandas2ri`, and for R vectors of strings with
+  :mod:`rpy2.robjects.numpy2ri`.
+
 
 Release 3.6.9
 =============

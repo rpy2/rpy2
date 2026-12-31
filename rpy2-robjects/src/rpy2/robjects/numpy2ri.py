@@ -214,7 +214,6 @@ def rpy2py_list(obj: rinterface.ListSexpVector):
     return res
 
 
-@rpy2py.register(rinterface.FloatSexpVector)
 def rpy2py_floatvector(obj):
     return numpy.array(obj)
 
@@ -227,7 +226,6 @@ def rpy2py_charvector(obj):
         return obj
 
 
-@rpy2py.register(rinterface.StrSexpVector)
 def rpy2py_strvector(obj):
     res = numpy.array(obj)
     res[res == rinterface.NA_Character] = None
@@ -235,8 +233,11 @@ def rpy2py_strvector(obj):
 
 
 @rpy2py.register(Sexp)
+@rpy2py.register(rinterface.SexpVector)
 def rpy2py_sexp(obj):
-    if (obj.typeof in _vectortypes) and (obj.typeof != RTYPES.VECSXP):
+    if obj.typeof == RTYPES.STRSXP:
+        res = rpy2py_strvector(obj)
+    elif (obj.typeof in _vectortypes) and (obj.typeof != RTYPES.VECSXP):
         res = numpy.array(obj)
     else:
         res = ro.default_converter.rpy2py(obj)
@@ -249,6 +250,13 @@ converter._rpy2py_nc_map.update(
             numpy.array,
             {'factor': _factor_to_numpy_string_array}
         ),
+        rinterface.FloatSexpVector: conversion.NameClassMap(
+            rpy2py_floatvector,
+            # The default converter has its own rules for these classes.
+            {'Date': rpy2py_floatvector,
+             'POSIXct': rpy2py_floatvector}
+        ),
+        rinterface.StrSexpVector: conversion.NameClassMap(rpy2py_strvector),
         rinterface.ListSexpVector: conversion.NameClassMap(
             rpy2py_list,
             {'data.frame': rpy2py_data_frame}
