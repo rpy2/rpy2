@@ -95,10 +95,10 @@ or in the "R magic" used from `ipython` or `jupyter`.
 
    .. code-block:: python
 
-   import rpy2.robjects as ro
-   with ro.default_converter.context():
-       # call to rpy2 here.
-       pass
+      import rpy2.robjects as ro
+      with ro.default_converter.context():
+          # call to rpy2 here.
+          pass
 
    Consult the rest of the documentation for more information about conversions.
    
@@ -119,7 +119,7 @@ An implementation for this `py2rpy` function would look like:
 
    
    def tuple_str(tpl):
-       res = StrSexpVector(tpl)
+       res = StrSexpVector([str(x) for x in tpl])
        return res
 
 The conversion system is an `robjects`-level feature, and by default the Python-level
@@ -161,11 +161,11 @@ Alternatively, the registration can be done with a decorator when the function i
 
 .. code-block:: python
 
-   my_converter = rpy2.robjects.conversion.Converter()
+   seq_converter = Converter('sequence converter')
 
-   @my_converter.py2rpy(tuple)
+   @seq_converter.py2rpy.register(tuple)
    def tuple_str(tpl):
-       res = StrSexpVector(tpl)
+       res = StrSexpVector([str(x) for x in tpl])
        return res
 
 The class :class:`rpy2.robjects.conversion.Converter` can group several conversion rules
@@ -221,7 +221,7 @@ presented above).
 
 Instances of :class:`rpy2.robjects.conversion.NameClassMap` can map and R class name to
 a Python class. Remember that this mapping only happen within the context of an :mod:`rpy2.rinterface`
-class though. The attribute :attr:`rpy2.robjects.conversion.Converter._rpy2py_nc_name` is
+class though. The attribute :attr:`rpy2.robjects.conversion.Converter.rpy2py_nc_map` is
 a :class:`dict` where keys are :mod:`rpy2.rinterface` classes to wrap C-level R objects, and
 values are instances of :class:`rpy2.robjects.conversion.NameClassMap`.
 
@@ -231,12 +231,16 @@ can be added to a converter with:
 
 .. code-block:: python
 
+   from rpy2 import rinterface
+
    class Lm(rinterface.ListSexpVector):
        # implement attributes, properties, methods to make the handling of
        # the R object more convenient on the Python side
        pass
 
-   clsmap = myconverter._rpy2py_nc_name[rinterface.ListSexpVector]
+   # Start with a copy of the default rules.
+   my_converter = Converter('default and lm', template=default_converter)
+   clsmap = my_converter.rpy2py_nc_map[rinterface.ListSexpVector]
    clsmap.update({'lm': Lm})
 
 
@@ -315,16 +319,16 @@ default conversion scheme:
 	      # object.
 	      pass	  
 
-    The converter returned by :meth:`rpy2.robjects.conversion.Converter.context` is
-    a copy of the rules for the context.
+   The converter returned by :meth:`rpy2.robjects.conversion.Converter.context` is
+   a copy of the rules for the context.
 
-    .. code-block:: python
+   .. code-block:: python
 
-        with default_converter.context() as local_converter:
+        with default_converter.context() as cv:
 	    # Conversion objects are not the same.
-	    assert local_converter != default_converter
-	    assert cv.py2rpy.registry != default_converter.py2rpy
-	    assert cv.rpy2py.registry != default_converter.rpy2py
+	    assert cv != default_converter
+	    assert cv.py2rpy is not default_converter.py2rpy
+	    assert cv.rpy2py is not default_converter.rpy2py
 	    # The convertion rules are identical though.
 	    assert dict(cv.py2rpy.registry) == dict(default_converter.py2rpy.registry)
 	    assert dict(cv.rpy2py.registry) == dict(default_converter.rpy2py.registry)
@@ -340,23 +344,79 @@ of writing a new function `rpy2py` that handles this, as shown below:
 .. code-block:: python
 
    import rpy2.robjects as robjects
-   from rpy2.rinterface import SexpVector
-   
-   @robjects.conversion.rpy2py.register(SexpVector)
+   from rpy2.rinterface import FloatSexpVector, IntSexpVector
+
+   atomic_converter = Converter('atomic values')
+
+   @atomic_converter.rpy2py.register(FloatSexpVector)
+   @atomic_converter.rpy2py.register(IntSexpVector)
    def my_rpy2py(obj):
        if len(obj) == 1:
-           obj = obj[0]
-       return obj
+           return obj[0]
+       return robjects.default_converter.rpy2py(obj)
 
 Then we can test it with:
 
->>> pi = robjects.r.pi
+>>> with (robjects.default_converter + atomic_converter).context():
+...     pi = robjects.r.pi
 >>> type(pi)
-<type 'float'>
+<class 'float'>
 
-At the time of writing :func:`singledispath` does not provide a way to `unregister`.
-Removing the additional conversion rule without restarting Python is left as an
-exercise for the reader.
+The additional conversion rule is only used in the `with` block.
+
+The rule can also depend on the R class. For example, the difference between two times
+is an R vector of doubles with the class `difftime`. The unit is in an attribute, and R
+picks it when it subtracts the times:
+
+.. code-block:: r
+
+   > start <- as.POSIXct("2026-01-01 10:00:00", tz = "UTC")
+   > start + 30 - start
+   Time difference of 30 secs
+   > start + 7200 - start
+   Time difference of 2 hours
+
+In Python these are vectors with the values 30 and 2 by default, and the unit is easy to
+miss. With a rule for the class `difftime` we can get :class:`datetime.timedelta` objects
+instead:
+
+.. code-block:: python
+
+   import datetime
+   import math
+   import rpy2.robjects as robjects
+   from rpy2.rinterface import FloatSexpVector, StrSexpVector, baseenv
+   from rpy2.robjects.conversion import Converter
+
+   def difftime_to_timedelta(obj):
+       seconds = baseenv['as.numeric'](obj, units=StrSexpVector(['secs']))
+       return [None if math.isnan(x) else datetime.timedelta(seconds=x)
+               for x in seconds]
+
+   # Start with a copy of the default rules.
+   my_rules = Converter('default and difftime',
+                        template=robjects.default_converter)
+   my_rules.rpy2py_nc_map[FloatSexpVector].update(
+       {'difftime': difftime_to_timedelta}
+   )
+
+   with my_rules.context():
+       res = robjects.r('as.difftime(c(2, NA), units = "hours")')
+
+>>> res
+[datetime.timedelta(seconds=7200), None]
+
+Other R vectors of doubles are converted as before.
+
+The same works for other R classes. The key in `rpy2py_nc_map` is the :mod:`rpy2.rinterface`
+class for the type of the R object at the C level, for example :class:`IntSexpVector`
+for integers or :class:`ListSexpVector` for lists. The class `integer64` in the R package
+`bit64` is another one for vectors of doubles: it stores 64-bit integers in the memory of
+the doubles, so its function only has to return ``numpy.array(obj).view('int64')``. A
+missing value is then ``-2**63``.
+
+The map is used by the functions in `default_converter`. If a converter that is added to
+it registers its own function for a type, that function is used instead.
 
 .. note::
 
@@ -367,6 +427,7 @@ exercise for the reader.
 
    .. code-block:: python
 
+      import rpy2.rinterface as rinterface
       import rpy2.robjects as robjects
       from rpy2.robjects.packages import importr
 
@@ -379,8 +440,8 @@ exercise for the reader.
       res = robjects.r('lmer(Reaction ~ Days + (Days | Subject), sleepstudy)')
 
       # Map the R/S4 class 'lmerMod' to our Python class LMER.
-      with robjects.conversion.converter.rclass_map_context(
-          rinterface.rinterface.SexpS4,
+      with robjects.conversion.get_conversion().rclass_map_context(
+          rinterface.SexpS4,
 	  {'lmerMod': LMER}
       ):
           res2 = robjects.r('lmer(Reaction ~ Days + (Days | Subject), sleepstudy)')
@@ -401,14 +462,14 @@ exercise for the reader.
           """Custom class."""
           pass
 
-      with robjects.conversion.converter.rclass_map_context(
-          rinterface.rinterface.SexpS4,
+      with robjects.conversion.get_conversion().rclass_map_context(
+          rinterface.SexpS4,
 	  {'merMod': MER}
       ):
           res3 = robjects.r('lmer(Reaction ~ Days + (Days | Subject), sleepstudy)')
 
-      with robjects.conversion.converter.rclass_map_context(
-          rinterface.rinterface.SexpS4,
+      with robjects.conversion.get_conversion().rclass_map_context(
+          rinterface.SexpS4,
 	  {'lmerMod': LMER,
            'merMod': MER}):
           res4 = robjects.r('lmer(Reaction ~ Days + (Days | Subject), sleepstudy)')
