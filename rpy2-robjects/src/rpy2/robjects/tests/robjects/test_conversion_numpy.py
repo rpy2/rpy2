@@ -237,6 +237,36 @@ class TestNumpyConversions(object):
             a = robjects.r('c(1.0, 2.0, 3.0)')
         assert isinstance(a, numpy.ndarray)
 
+    @pytest.mark.parametrize(
+        'rcode',
+        ('as.Date("2026-12-31")',
+         'as.POSIXct(0, tz="UTC")')
+    )
+    def test_rdate_to_numpy(self, rcode):
+        with (robjects.default_converter + rpyn.converter).context():
+            a = robjects.r(rcode)
+        assert isinstance(a, numpy.ndarray)
+
+    def test_NA_character_without_context(self):
+        a = rpyn.rpy2py(rinterface.evalr('c("a", NA)'))
+        assert a.tolist() == ['a', None]
+
+    @pytest.mark.parametrize(
+        'cls,rcode',
+        ((rinterface.BoolSexpVector, 'TRUE'),
+         (rinterface.IntSexpVector, '1L'),
+         (rinterface.FloatSexpVector, '1.0'),
+         (rinterface.ComplexSexpVector, '1i'),
+         (rinterface.StrSexpVector, '"a"'),
+         (rinterface.ByteSexpVector, 'as.raw(1)'),
+         (rinterface.ListSexpVector, 'list(1)'))
+    )
+    def test_rclass_rule(self, cls, rcode):
+        obj = rinterface.evalr(f'structure({rcode}, class="foo")')
+        with (robjects.default_converter + rpyn.converter).context() as cv:
+            cv.rpy2py_nc_map[cls].update({'foo': lambda obj: 'bar'})
+            assert cv.rpy2py(obj) == 'bar'
+
 
 @pytest.mark.skipif(not has_numpy,
                     reason='package numpy cannot be imported')

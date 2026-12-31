@@ -251,11 +251,13 @@ def py2rpy_pandasseries(obj):
 
 @rpy2py.register(SexpVector)
 def ri2py_vector(obj):
-    res = numpy2ri.rpy2py(obj)
+    if isinstance(obj, FloatSexpVector):
+        res = rpy2py_floatvector(obj)
+    else:
+        res = numpy2ri.rpy2py(obj)
     return res
 
 
-@rpy2py.register(FloatSexpVector)
 def rpy2py_floatvector(obj):
     if POSIXct.isrinstance(obj):
         return rpy2py(POSIXct(obj))
@@ -359,6 +361,12 @@ converter._rpy2py_nc_map.update(
         rinterface.IntSexpVector: conversion.NameClassMap(
             numpy2ri.rpy2py,
             {'factor': _to_pandas_factor}
+        ),
+        rinterface.FloatSexpVector: conversion.NameClassMap(
+            rpy2py_floatvector,
+            # The default converter has its own rules for these classes.
+            {'Date': rpy2py_floatvector,
+             'POSIXct': rpy2py_floatvector}
         ),
         rinterface.ListSexpVector: conversion.NameClassMap(
             numpy2ri.rpy2py_list,

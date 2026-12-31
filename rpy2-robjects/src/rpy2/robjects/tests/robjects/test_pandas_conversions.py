@@ -381,6 +381,44 @@ class TestPandasConversions(object):
             py_dataf = robjects.conversion.converter_ctx.get().rpy2py(r_dataf)
         assert pandas.core.dtypes.common.is_datetime64_any_dtype(py_dataf['mydate'])
 
+    def test_posixct_without_context(self):
+        r_time = rinterface.evalr('as.POSIXct(0, tz="UTC")')
+        assert rpyp.rpy2py(r_time)[0] == pandas.Timestamp(0, tz='UTC')
+
+    def test_posixct_numpy2ri_last(self):
+        r_time = rinterface.evalr('as.POSIXct(0, tz="UTC")')
+        with (rpyp.converter + rpyp.numpy2ri.converter).context() as cv:
+            assert isinstance(cv.rpy2py(r_time), numpy.ndarray)
+
+    @pytest.mark.parametrize(
+        'cls,rcode',
+        ((rinterface.BoolSexpVector, 'TRUE'),
+         (rinterface.IntSexpVector, '1L'),
+         (rinterface.FloatSexpVector, '1.0'),
+         (rinterface.ComplexSexpVector, '1i'),
+         (rinterface.StrSexpVector, '"a"'),
+         (rinterface.ByteSexpVector, 'as.raw(1)'),
+         (rinterface.ListSexpVector, 'list(1)'))
+    )
+    def test_rclass_rule(self, cls, rcode):
+        obj = rinterface.evalr(f'structure({rcode}, class="foo")')
+        with (default_converter + rpyp.converter).context() as cv:
+            cv.rpy2py_nc_map[cls].update({'foo': lambda obj: 'bar'})
+            assert cv.rpy2py(obj) == 'bar'
+
+    def test_rclass_rule_in_dataframe(self):
+        r_dataf = rinterface.evalr(
+            'data.frame(x=c(1, 2), y=as.difftime(c(1, 2), units="hours"))'
+        )
+        with (default_converter + rpyp.converter).context() as cv:
+            cv.rpy2py_nc_map[rinterface.FloatSexpVector].update(
+                {'difftime': lambda obj: pandas.to_timedelta(tuple(obj), 'h')}
+            )
+            py_dataf = cv.rpy2py(r_dataf)
+        assert py_dataf['x'].tolist() == [1, 2]
+        assert py_dataf['y'].tolist() == [pandas.Timedelta(hours=1),
+                                          pandas.Timedelta(hours=2)]
+
     def test_no_zone_issue1079(self):
         # ZoneInfo object can be missing the attribute `zone`.
         tz = ZoneInfo("UTC")        
