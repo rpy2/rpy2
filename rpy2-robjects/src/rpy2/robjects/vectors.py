@@ -156,7 +156,9 @@ class VectorOperationsDelegator(object):
         return cv.rpy2py(res)
 
     def __bool__(self):
-        return len(self) > 0
+        raise ValueError(
+            'The truth value of an array is ambiguous.'
+        )
 
     def __sub__(self, x):
         cv = conversion.get_conversion()
